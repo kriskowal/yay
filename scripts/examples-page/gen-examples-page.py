@@ -2,13 +2,16 @@
 """Write one static page of every example in the test corpus.
 
 Usage: scripts/examples-page/gen-examples-page.py <output-dir> [--commit <sha>]
+           [--observed <dir>]
 
 The page shows each case's input (YAY, NAY or MEH) beside each port's
-expected value, or the error every port is expected to give, with the
-format conversions behind a toggle. It marks cases where a port has no
-expected file, and cases where the JavaScript and Python fixtures, the two
-that can be evaluated here, disagree. It writes index.html and examples.js
-into the output directory, and prints the counts.
+expected value, or the error each port gives, with the format conversions
+behind a toggle. It marks cases where a port has no expected file, and
+cases where ports disagree: the JavaScript and Python fixtures, which can be
+evaluated here, and, given --observed (the readings of
+scripts/examples-page/observe/run.sh), what each port that ran actually
+read or refused. It writes index.html and examples.js into the output
+directory, and prints the counts.
 """
 
 import ast
@@ -18,6 +21,7 @@ import math
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 
@@ -198,6 +202,142 @@ def disagreement(name, js):
     return None
 
 
+# Readings: what each port actually read or refused (observe/run.sh).
+
+def load_observed(directory):
+    """Return ({port: {case: entry}}, {port: reason it was not run})."""
+    if directory is None:
+        return {}, {ext: "not observed" for ext, _ in PORTS}
+    ran, skipped = {}, {}
+    for ext, _ in PORTS:
+        path = os.path.join(directory, ext + ".jsonl")
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as f:
+                ran[ext] = {e["case"]: e for e in map(json.loads, f)}
+        elif os.path.exists(os.path.join(directory, ext + ".skipped")):
+            with open(os.path.join(directory, ext + ".skipped"), encoding="utf-8") as f:
+                skipped[ext] = f.read().strip()
+        else:
+            skipped[ext] = "not observed"
+    return ran, skipped
+
+
+def normal(v):
+    """A reading with object members in one order, for comparing."""
+    if v[0] == "array":
+        return ["array", [normal(x) for x in v[1]]]
+    if v[0] == "object":
+        return ["object", sorted([k, normal(x)] for k, x in v[1])]
+    if v[0] == "tag":
+        return ["tag", v[1], normal(v[2])]
+    return v
+
+
+def fixture_reading(v):
+    """A fixture's canonical value (canon-js.mjs, py_canon) in the readings' form."""
+    hexed = lambda s: s.encode("utf-8", "surrogatepass").hex()
+    t = v[0]
+    if t == "str":
+        return ["str", hexed(v[1])]
+    if t == "ref":
+        return ["ref", hexed(v[1])]
+    if t == "float":
+        x = float(v[1])
+        return ["float", "nan" if math.isnan(x) else struct.pack(">d", x).hex()]
+    if t == "array":
+        return ["array", [fixture_reading(x) for x in v[1]]]
+    if t == "object":
+        return ["object", [[hexed(k), fixture_reading(x)] for k, x in v[1]]]
+    if t == "tag":
+        return ["tag", hexed(v[1]), fixture_reading(v[2])]
+    return v
+
+
+def outcome(entry):
+    if entry is None:
+        return ("missing", "no reading for this case")
+    if "value" in entry:
+        return ("value", json.dumps(normal(entry["value"])))
+    if "error" in entry:
+        return ("error", entry["error"])
+    return ("crash", entry.get("crash", "?"))
+
+
+def python_form(message, filename):
+    """The .error message in the Python port's form, as test_yay.py makes it."""
+    file = re.escape("<%s>" % filename)
+    message = re.sub(r" at (\d+):(\d+) of %s$" % file, r" (line \1, col \2)", message)
+    return re.sub(r" %s$" % file, "", message)
+
+
+def label_of(ext):
+    return dict(PORTS)[ext]
+
+
+def port_names(exts):
+    return ", ".join(label_of(e) for e in exts)
+
+
+def value_readings(name, ran, fixture_values):
+    """Per port, a note on its reading, and a disagreement note or None."""
+    groups = {}
+    for ext in ran:
+        groups.setdefault(outcome(ran[ext].get("yay/" + name)), []).append(ext)
+    notes = {}
+    problems = []
+    if len(groups) > 1:
+        parts = []
+        seen_value = False
+        for (kind, text), exts in sorted(groups.items(), key=lambda g: -len(g[1])):
+            if kind == "value":
+                parts.append("%s read %s value" % (port_names(exts), "another" if seen_value else "one"))
+                seen_value = True
+            else:
+                parts.append("%s: %s %s" % (port_names(exts), kind, text))
+        problems.append("the ports read it differently: " + "; ".join(parts))
+    for (kind, text), exts in groups.items():
+        for ext in exts:
+            if kind == "value":
+                notes[ext] = "Read here: the same value as %s." % (
+                    "every other port run" if len(groups) == 1 and len(ran) > 1 else "the ports beside it")
+                if len(groups) > 1:
+                    notes[ext] = "Read here: a value (see the note above)."
+            else:
+                notes[ext] = "Read here: %s: %s" % (kind, text)
+    for ext, fixture in fixture_values.items():
+        if ext not in ran or fixture is None:
+            continue
+        kind, text = outcome(ran[ext].get("yay/" + name))
+        if kind == "value" and text != json.dumps(normal(fixture_reading(fixture))):
+            problems.append("the %s port reads a value other than its own fixture" % label_of(ext))
+            notes[ext] = "Read here: a value other than this fixture."
+    return notes, problems
+
+
+def error_readings(name, expected, ran):
+    """Per port, its message and how it compares with the .error file."""
+    filename = name + ".nay"
+    cells = {}
+    differ = []
+    for ext in ran:
+        kind, text = outcome(ran[ext].get("nay/" + name))
+        if kind == "error" and text == expected:
+            status = ("same", "Gives the .error exactly.")
+        elif kind == "error" and ext == "py" and text == python_form(expected, filename):
+            status = ("same", "Gives the .error in Python's location form, as test_yay.py expects.")
+        elif kind == "error":
+            status = ("differs", "Differs from the .error.")
+            differ.append(ext)
+        elif kind == "value":
+            status = ("differs", "No error: the port reads a value.")
+            differ.append(ext)
+        else:
+            status = ("differs", "Not an error: %s." % kind)
+            differ.append(ext)
+        cells[ext] = (kind, text, status)
+    return cells, differ
+
+
 # Cards.
 
 def anchor(prefix, name):
@@ -214,7 +354,7 @@ def card(ident, title, input_label, input_html, outputs_html, notes, conversions
     )
 
 
-def port_outputs(name, counts):
+def port_outputs(name, counts, readings, skipped):
     cells = []
     missing = []
     for ext, label in PORTS:
@@ -224,6 +364,11 @@ def port_outputs(name, counts):
         else:
             body = '<p class="gap">No expected file <code>test/%s/%s.%s</code>.</p>' % (ext, html.escape(name), ext)
             missing.append(label)
+        if ext in readings:
+            cls = "note" if readings[ext].startswith("Read here: the same") else "disagree-note"
+            body += '<p class="%s">%s</p>' % (cls, html.escape(readings[ext]))
+        elif ext in skipped:
+            body += '<p class="note">Not run here: %s.</p>' % html.escape(skipped[ext])
         cells.append('<div class="port p-%s"><div class="label">%s</div>%s</div>' % (ext, label, body))
     if missing:
         counts["gaps"] += len(missing)
@@ -286,19 +431,33 @@ def main():
     gap_list = []
     disagreements = []
     js = js_values()
+    observed = args[args.index("--observed") + 1] if "--observed" in args else None
+    ran, skipped = load_observed(observed)
 
     # YAY cases.
     yay_names = [f[:-4] for f in listing("yay") if f.endswith(".yay")]
     yay_items = []
     for name in yay_names:
-        outputs, missing = port_outputs(name, counts)
+        fixtures = {"js": None, "py": None}
+        if js is not None and "value" in js.get(name, {}):
+            fixtures["js"] = js[name]["value"]
+        try:
+            with open(os.path.join(TEST, "py", name + ".py"), encoding="utf-8") as f:
+                fixtures["py"] = py_canon(ast.parse(f.read().strip(), mode="eval").body)
+        except (OSError, ValueError, SyntaxError):
+            pass
+        readings, problems = value_readings(name, ran, fixtures)
+        outputs, missing = port_outputs(name, counts, readings, skipped)
         notes = [("gap", "no " + m) for m in missing]
         for m in missing:
             gap_list.append(("yay", name, "no %s expected file" % m))
         note = disagreement(name, js)
         if note:
+            problems.insert(0, note)
+        if problems:
+            note = "; ".join(problems)
             notes.append(("disagree", "ports disagree"))
-            disagreements.append((name, note))
+            disagreements.append(("yay", name, note))
             outputs = '<p class="disagree-note">%s</p>' % html.escape(note) + outputs
         ident = anchor("yay", name)
         yay_items.append(
@@ -322,8 +481,24 @@ def main():
         error_path = os.path.join(TEST, "nay", name + ".error")
         notes = []
         if os.path.exists(error_path):
-            outputs = ('<div class="label">Error every port expects '
-                       '<code>test/nay/%s.error</code></div>%s' % (html.escape(name), pre(read_bytes(error_path), "err")))
+            outputs = ('<div class="expect"><div class="label">Expected error <code>test/nay/%s.error</code></div>%s</div>'
+                       % (html.escape(name), pre(read_bytes(error_path), "err")))
+            expected = read_bytes(error_path).decode("utf-8").strip()
+            cells, differ = error_readings(name, expected, ran)
+            if differ:
+                note = "%s %s the .error" % (port_names(differ), "gives a message other than" if len(differ) == 1 else "give messages other than")
+                notes.append(("disagree", "ports disagree"))
+                disagreements.append(("nay", name, note))
+                outputs = '<p class="disagree-note">%s</p>' % html.escape(note) + outputs
+            for ext, label in PORTS:
+                if ext in cells:
+                    kind, text, (cls, says) = cells[ext]
+                    body = '%s<p class="%s">%s</p>' % (
+                        pre((text + "\n").encode("utf-8"), "err" if kind == "error" else ""),
+                        "note" if cls == "same" else "disagree-note", html.escape(says))
+                else:
+                    body = '<p class="note">Not run here: %s.</p>' % html.escape(skipped.get(ext, "not observed"))
+                outputs += '<div class="port p-%s"><div class="label">%s</div>%s</div>' % (ext, label, body)
         else:
             outputs = '<p class="gap">No <code>.error</code> file.</p>'
             notes.append(("gap", "no error"))
@@ -423,10 +598,14 @@ def main():
         for where, name, what in gap_list
     ) or "<li>None.</li>"
     disagree_rows = "".join(
-        '<li><a href="#%s">%s</a>: %s</li>' % (anchor("yay", n), html.escape(n), html.escape(t))
-        for n, t in disagreements
+        '<li><a href="#%s">%s</a>: %s</li>' % (anchor(k, n), html.escape(n), html.escape(t))
+        for k, n, t in disagreements
     ) or "<li>None.</li>"
     compared = "not compared (no node)" if js is None else "compared for every case"
+    run_list = port_names(ran) or "none"
+    skip_list = "".join(
+        "<li>%s: %s</li>" % (label_of(e), html.escape(r)) for e, r in skipped.items()
+    ) or "<li>None.</li>"
 
     switch = "".join(
         '<button type="button" data-lang="%s">%s</button>' % (ext, label) for ext, label in PORTS
@@ -444,6 +623,9 @@ def main():
         n_gaps=len(gap_list),
         n_disagree=len(disagreements),
         compared=compared,
+        run_list=html.escape(run_list),
+        n_run=len(ran),
+        skip_list=skip_list,
         gaps=summary_rows,
         disagreements=disagree_rows,
         yay_index=index_list(yay_kinds, None),
@@ -516,7 +698,7 @@ body.lang-py .p-py, body.lang-rs .p-rs, body.lang-scm .p-scm { display: block; }
 body.lang-all .pair { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
 body.lang-all .case .out { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 8px; align-content: start; }
 body.lang-all .port + .port { margin-top: 0; }
-body.lang-all .disagree-note { grid-column: 1 / -1; }
+body.lang-all .disagree-note, body.lang-all .expect { grid-column: 1 / -1; }
 .conv { display: none; margin-top: 8px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px; }
 body.show-conv .conv { display: grid; }
 .badge { font: 12px system-ui, sans-serif; margin-left: 8px; padding: 1px 7px; border-radius: 10px; }
@@ -553,7 +735,7 @@ TEMPLATE = """<!doctype html>
 <p>Every case in the test corpus of
 <a href="https://github.com/kriskowal/yay">kriskowal/yay</a> at commit <code>{commit}</code>
 (the 3.0.0 pull request branch), with its input beside each port's expected value,
-or the error the ports are expected to give. Choose a port above, or <em>All</em> for
+or the error each port gives. Choose a port above, or <em>All</em> for
 every port at once; <em>Format conversions</em> shows each case's JSON, CBOR, YAML and TOML.
 Invisible characters are drawn: <span class="ws">→</span> tab, <span class="ws">·</span> trailing space,
 <span class="ws">∅</span> no final newline, <span class="ws">[BOM]</span>, and control
@@ -566,10 +748,18 @@ characters as their symbols.</p>
 <div class="summary">
 <h3>Gaps</h3><ul>{gaps}</ul>
 <h3>Disagreements</h3>
-<p>The JavaScript and Python fixtures, which can be evaluated without building a port,
-are {compared}: types, numbers (integer or float, NaN, signed zero), bytes, tags and references.
-The C, Go, Java, Rust and Scheme fixtures are shown but not compared here; each port's own
-test suite checks its fixture against its parser.</p>
+<p>Every case in <code>test/yay</code> and <code>test/nay</code> was read by each port
+that could be built here ({n_run}: {run_list}), with
+<code>scripts/examples-page/observe/run.sh</code>. A disagreement is a YAY case the ports
+read as different values (types, integer or float, the bits of each float, NaN, signed zero,
+bytes, tags and references), or a NAY case where a port's whole message, line and column
+included, is not the <code>.error</code> file's (Python's in its own location form, as its
+suite expects it). Each port's cell says what it read here. The JavaScript and Python fixtures
+are also evaluated and {compared}, against each other and against what their ports read;
+each port's own suite checks its fixture against its parser.</p>
+<p>Not run here:</p><ul>{skip_list}</ul>
+<p>MEH and the format conversions are shown as the corpus gives them; they were not read by
+the ports for this page.</p>
 <ul>{disagreements}</ul>
 </div>
 
@@ -583,7 +773,10 @@ test suite checks its fixture against its parser.</p>
 <h2 class="part" id="part-yay">YAY values <span class="n">{n_yay}</span></h2>
 {yay}
 <h2 class="part" id="part-nay">Errors (NAY) <span class="n">{n_nay}</span></h2>
-<p>Each port's test reads the same <code>.error</code> file and expects exactly that message, line and column included.</p>
+<p>Each port's suite reads the same <code>.error</code> file. The JavaScript, Rust and Scheme
+suites expect exactly that message, line and column included, and Python's suite expects it in
+Python's location form; the C, Go and Java suites only check that the port's message contains it.
+Each port's cell shows the whole message that port gave here.</p>
 {nay}
 <h2 class="part" id="part-meh">MEH <span class="n">{n_meh}</span></h2>
 <p>Each <code>&lt;name&gt;.&lt;variant&gt;.meh</code> reads as MEH to <code>&lt;name&gt;.yay</code>, or is refused with <code>&lt;name&gt;.error</code>.</p>

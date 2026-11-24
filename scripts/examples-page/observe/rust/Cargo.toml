@@ -1,0 +1,10 @@
+[package]
+name = "observe"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+libyay = { path = "../../../../rust/libyay" }
+
+[workspace]
