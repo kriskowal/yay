@@ -913,6 +913,7 @@ The tagged-value cases are in the shared corpus, named `tagged-*`, and
 `test_tagged.py` checks that YAY refuses the ones in `../test/meh/`.
 The reference cases are in the shared corpus, named `reference-*`, and
 `test_references.py` checks that YAY refuses the ones in `../test/meh/`.
+`test_yay.py` runs both suites after the corpus; either also runs alone.
 
 ## References
 

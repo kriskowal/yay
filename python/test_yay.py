@@ -4,6 +4,8 @@ Test harness for the YAY parser.
 
 Runs against all .yay fixture files and compares with expected .py output.
 Runs against all .nay fixture files and verifies errors are raised.
+Then runs the tagged value and reference suites, test_tagged.py and
+test_references.py.
 """
 
 import ast
@@ -329,6 +331,34 @@ def run_port_errors(verbose: bool = False) -> tuple[int, int, list]:
     return passed, failed, errors
 
 
+def run_suites(verbose=False):
+    """Run the unittest suites beside this runner: tagged values, references."""
+    import io
+    import unittest
+
+    import test_references
+    import test_tagged
+
+    loader = unittest.defaultTestLoader
+    suite = unittest.TestSuite(
+        [
+            loader.loadTestsFromModule(test_tagged),
+            loader.loadTestsFromModule(test_references),
+        ]
+    )
+    stream = sys.stdout if verbose else io.StringIO()
+    runner = unittest.TextTestRunner(stream=stream, verbosity=2 if verbose else 0)
+    result = runner.run(suite)
+    errors = []
+    failed_tests = set()
+    for test, trace in result.failures + result.errors:
+        # A failed subtest stands for the test method that holds it
+        failed_tests.add(getattr(test, "test_case", test).id())
+        errors.append((test.id(), trace.strip().splitlines()[-1]))
+    failed = len(failed_tests)
+    return result.testsRun - failed - len(result.skipped), failed, errors
+
+
 def main():
     import argparse
 
@@ -385,9 +415,14 @@ def main():
         p_errors = p_errors + q_errors
         print(f"  {p_passed} passed, {p_failed} failed")
 
-        total_passed = v_passed + e_passed + p_passed
-        total_failed = v_failed + e_failed + p_failed
-        all_errors = v_errors + e_errors + p_errors
+        # Run the tagged value and reference suites
+        print("\nSuites (test_tagged.py, test_references.py):")
+        s_passed, s_failed, s_errors = run_suites(args.verbose)
+        print(f"  {s_passed} passed, {s_failed} failed")
+
+        total_passed = v_passed + e_passed + p_passed + s_passed
+        total_failed = v_failed + e_failed + p_failed + s_failed
+        all_errors = v_errors + e_errors + p_errors + s_errors
 
         print(f"\nTotal: {total_passed} passed, {total_failed} failed")
 
