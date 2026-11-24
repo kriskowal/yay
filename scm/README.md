@@ -870,6 +870,8 @@ YAY has strict whitespace rules that the parser enforces:
 ```bash
 cd scm
 guile --no-auto-compile run-tests.scm
+guile --no-auto-compile test-tagged.scm
+guile --no-auto-compile test-references.scm
 ```
 
 The test runner uses fixture files from `../test/`.
