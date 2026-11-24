@@ -12,6 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "test_suites.h"
 #include "yay.h"
 
 #define MEH "../test/meh"
@@ -137,10 +138,10 @@ static void test_escapes_and_nesting(void) {
     yay_free(want);
 }
 
-int main(void) {
+int test_tagged(void) {
     test_model();
     test_escapes_and_nesting();
     test_meh_cases();
     printf("tagged: %d/%d checks passed\n", checks - failures, checks);
-    return failures ? 1 : 0;
+    return failures;
 }

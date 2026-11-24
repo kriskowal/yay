@@ -1114,6 +1114,8 @@ make test
 The test runner uses fixture files from `../test/`.
 Files with `.yay` extension contain YAY input.
 Files with `.c` extension contain expected C output.
+The same runner then runs the tagged value and reference suites, which
+`make test-tagged` and `make test-references` run alone.
 
 ## References
 

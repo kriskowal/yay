@@ -12,6 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "test_suites.h"
 #include "yay.h"
 
 #define MEH "../test/meh"
@@ -191,12 +192,12 @@ static void test_constructor(void) {
     }
 }
 
-int main(void) {
+int test_references(void) {
     test_constructor();
     test_model();
     test_refused();
     test_parse();
     test_meh_cases();
     printf("references: %d/%d checks passed\n", checks - failures, checks);
-    return failures ? 1 : 0;
+    return failures;
 }

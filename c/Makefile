@@ -6,7 +6,7 @@ LDFLAGS = -lm
 
 # Source files
 SRCS = yay.c
-TEST_SRCS = test_yay.c
+TEST_SRCS = test_yay.c test_tagged.c test_references.c
 
 # Object files
 OBJS = $(SRCS:.c=.o)
@@ -15,12 +15,10 @@ TEST_OBJS = $(TEST_SRCS:.c=.o)
 # Targets
 LIB = libyay.a
 TEST = test_yay
-TAGGED = test_tagged
-REFERENCES = test_references
 
 .PHONY: all clean test fixtures
 
-all: $(LIB) $(TEST) $(TAGGED) $(REFERENCES)
+all: $(LIB) $(TEST)
 
 # Generate fixtures from Go test files
 fixtures: fixtures_gen.h
@@ -36,35 +34,28 @@ $(LIB): $(OBJS)
 $(TEST): $(TEST_OBJS) $(LIB) fixtures_gen.h
 	$(CC) $(CFLAGS) -o $@ $(TEST_OBJS) -L. -lyay $(LDFLAGS)
 
-# Build the tagged value tests
-$(TAGGED): test_tagged.c $(LIB)
-	$(CC) $(CFLAGS) -o $@ test_tagged.c -L. -lyay $(LDFLAGS)
-
-# Build the reference tests
-$(REFERENCES): test_references.c $(LIB)
-	$(CC) $(CFLAGS) -o $@ test_references.c -L. -lyay $(LDFLAGS)
-
 # Compile source files
 %.o: %.c yay.h
 	$(CC) $(CFLAGS) -c $< -o $@
+
+# The suites the test runner calls
+test_yay.o test_tagged.o test_references.o: test_suites.h
 
 # Test runner depends on generated fixtures
 test_yay.o: test_yay.c yay.h fixtures_gen.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 # Run tests
-test: $(TEST) $(TAGGED) $(REFERENCES)
+test: $(TEST)
 	./$(TEST)
-	./$(TAGGED)
-	./$(REFERENCES)
 
-# Run a specific test
+# Run a specific test or suite (test-tagged, test-references)
 test-%: $(TEST)
 	./$(TEST) -t $*
 
 # Clean build artifacts
 clean:
-	rm -f $(OBJS) $(TEST_OBJS) $(LIB) $(TEST) $(TAGGED) $(REFERENCES)
+	rm -f $(OBJS) $(TEST_OBJS) $(LIB) $(TEST)
 
 # Clean everything including generated files
 distclean: clean
@@ -77,7 +68,7 @@ help:
 	@echo "Targets:"
 	@echo "  all        Build library and test runner (default)"
 	@echo "  test       Run all tests"
-	@echo "  test-NAME  Run a specific test (e.g., test-null_literal)"
+	@echo "  test-NAME  Run a specific test or suite (e.g., test-null_literal, test-tagged)"
 	@echo "  fixtures   Regenerate fixtures from Go test files"
 	@echo "  clean      Remove build artifacts"
 	@echo "  distclean  Remove all generated files"

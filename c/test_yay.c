@@ -2,7 +2,8 @@
  * YAY Parser Test Runner
  *
  * This program runs all test fixtures and compares parsed results
- * against expected values. It also tests error cases.
+ * against expected values. It also tests error cases, then the suites in
+ * test_suites.h (tagged values, references).
  */
 
 #include <stdio.h>
@@ -12,6 +13,7 @@
 
 #include "yay.h"
 #include "fixtures_gen.h"
+#include "test_suites.h"
 
 /* ANSI color codes */
 #define COLOR_RED     "\x1b[31m"
@@ -28,6 +30,20 @@ static int tests_failed = 0;
 static int error_tests_run = 0;
 static int error_tests_passed = 0;
 static int error_tests_failed = 0;
+
+/* Suites beyond the corpus, each in its own file, run by name or with all */
+typedef struct {
+    const char *name;
+    int (*run)(void);
+} test_suite_t;
+
+static const test_suite_t test_suites[] = {
+    {"tagged", test_tagged},
+    {"references", test_references},
+    {NULL, NULL},
+};
+
+static int suites_failed = 0;
 
 /* Print a value diff for debugging */
 static void print_value_diff(const char *label, const yay_value_t *v) {
@@ -187,6 +203,13 @@ static void run_all_tests(void) {
         run_error_test(&error_fixtures[i]);
     }
     
+    for (int i = 0; test_suites[i].name != NULL; i++) {
+        printf("\n--- Suite: %s ---\n\n", test_suites[i].name);
+        if (test_suites[i].run() > 0) {
+            suites_failed++;
+        }
+    }
+
     printf("\n");
     printf("========================================\n");
     printf("  Valid tests: %d/%d passed", tests_passed, tests_run);
@@ -204,11 +227,19 @@ static void run_all_tests(void) {
         printf(" (" COLOR_RED "%d failed" COLOR_RESET ")", tests_failed + error_tests_failed);
     }
     printf("\n");
+    if (suites_failed > 0) {
+        printf("  Suites: " COLOR_RED "%d failed" COLOR_RESET "\n", suites_failed);
+    }
     printf("========================================\n\n");
 }
 
 /* Run a specific test by name */
 static bool run_named_test(const char *name) {
+    for (int i = 0; test_suites[i].name != NULL; i++) {
+        if (strcmp(test_suites[i].name, name) == 0) {
+            return test_suites[i].run() == 0;
+        }
+    }
     for (int i = 0; test_fixtures[i].name != NULL; i++) {
         if (strcmp(test_fixtures[i].name, name) == 0) {
             return run_test(&test_fixtures[i]);
@@ -226,6 +257,10 @@ static void list_tests(void) {
         printf("  %s\n", test_fixtures[i].name);
     }
     printf("\nTotal: %d tests\n", TEST_FIXTURE_COUNT);
+    printf("\nSuites:\n");
+    for (int i = 0; test_suites[i].name != NULL; i++) {
+        printf("  %s\n", test_suites[i].name);
+    }
 }
 
 /* Parse and print a YAY file (for debugging) */
@@ -266,7 +301,7 @@ static void usage(const char *prog) {
     printf("Options:\n");
     printf("  (no args)       Run all tests\n");
     printf("  -l, --list      List all available tests\n");
-    printf("  -t, --test NAME Run a specific test by name\n");
+    printf("  -t, --test NAME Run a specific test or suite by name\n");
     printf("  -f, --file FILE Parse a YAY file and print result\n");
     printf("  -h, --help      Show this help\n");
 }
@@ -275,7 +310,7 @@ int main(int argc, char *argv[]) {
     if (argc == 1) {
         /* No arguments - run all tests */
         run_all_tests();
-        return (tests_failed + error_tests_failed) > 0 ? 1 : 0;
+        return (tests_failed + error_tests_failed + suites_failed) > 0 ? 1 : 0;
     }
     
     for (int i = 1; i < argc; i++) {
