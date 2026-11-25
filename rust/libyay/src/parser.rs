@@ -24,13 +24,33 @@ pub fn parse_root(tokens: &[Token], ctx: &ParseContext, had_comments: bool) -> R
     // at column 0
     if i < tokens.len() && tokens[i].typ == TokenType::Text && tokens[i].text.starts_with('(') {
         let t = &tokens[i];
+        let (_, first_end) = parse_tag(&t.text, ctx, t.line_num, t.col)?;
+        let after_first = &t.text[first_end..];
+        if after_first.starts_with(':') {
+            return Err(ParseError::Generic("A key is a string".to_string())
+                .with_location(ctx, t.line_num, t.col));
+        }
+        if !after_first.is_empty() && !after_first.starts_with(' ') && !after_first.starts_with('(')
+        {
+            return Err(
+                ParseError::Generic("Unexpected text after a tag".to_string()).with_location(
+                    ctx,
+                    t.line_num,
+                    t.col + first_end,
+                ),
+            );
+        }
         let (tags, rest) = parse_prefix(&t.text, ctx, t.line_num, t.col)?;
-        if !rest.is_empty() {
-            return Err(prefix_without_block(ctx, t.line_num, t.col));
+        if !prefix_takes(rest) {
+            return Err(prefix_before_inline(ctx, t.line_num, t.col));
         }
         let j = skip_breaks_and_stops(tokens, i + 1);
         if j >= tokens.len() {
-            return Err(prefix_without_block(ctx, t.line_num, t.col));
+            let (value, next) = parse_text_value(tokens, i, ctx)?;
+            return ensure_at_end(value, tokens, next, ctx);
+        }
+        if rest.is_empty() && tokens[j].typ == TokenType::Text && tokens[j].text.starts_with('(') {
+            return Err(prefix_before_inline(ctx, t.line_num, t.col));
         }
         let value = parse_root(&tokens[j..], ctx, false)?;
         return Ok(wrap_prefix(value, tags));
@@ -194,6 +214,16 @@ fn parse_text_value(tokens: &[Token], i: usize, ctx: &ParseContext) -> Result<(V
     }
 
     let bare = strip_inline_comment(s, ctx, t.line_num, t.col)?;
+
+    // A symbol cannot be an object key.
+    if bare.starts_with('(') {
+        if let Ok((_, n)) = parse_tag(bare, ctx, t.line_num, t.col) {
+            if bare[n..].starts_with(':') {
+                return Err(ParseError::Generic("A key is a string".to_string())
+                    .with_location(ctx, t.line_num, t.col));
+            }
+        }
+    }
 
     // Validate number spaces before parsing
     if looks_like_number(bare) {
@@ -1135,6 +1165,11 @@ fn parse_inline_atom(
     line_num: usize,
     col: usize,
 ) -> Result<(Value, usize)> {
+    if s.starts_with('(') {
+        let (name, n) = parse_tag(s, ctx, line_num, col)?;
+        return Ok((Value::Symbol(name), n));
+    }
+
     if s.starts_with('[') {
         let end = find_matching_bracket(s).ok_or_else(|| {
             ParseError::UnmatchedBracket(String::new()).with_location(ctx, line_num, col)
@@ -1914,13 +1949,16 @@ fn parse_array_item(
                 || tokens[j].typ == TokenType::Stop
                 || tokens[j].indent <= list_indent
             {
-                return Err(prefix_without_block(ctx, next.line_num, next.col));
+                return Ok((symbol_from_tags(tags), i + 1));
+            }
+            if tokens[j].typ == TokenType::Text && tokens[j].text.starts_with('(') {
+                return Err(prefix_before_inline(ctx, next.line_num, next.col));
             }
             let (value, k) = parse_array_item(tokens, j, list_indent, ctx)?;
             return Ok((wrap_prefix(value, tags), k));
         }
         if !prefix_takes(rest) {
-            return Err(prefix_without_block(ctx, next.line_num, next.col));
+            return Err(prefix_before_inline(ctx, next.line_num, next.col));
         }
         let mut retokened = tokens.to_vec();
         retokened[i].col += next.text.len() - rest.len();
@@ -2010,7 +2048,20 @@ fn parse_inline_nested_list(
 
         let val_str = t.text.strip_prefix("- ").unwrap_or(&t.text).trim();
         // Use parse_nested_inline_bullet to handle nested "- - value" patterns
-        let value = parse_nested_inline_bullet(val_str, ctx, t.line_num, t.col + 2)?;
+        let value = match parse_nested_inline_bullet(val_str, ctx, t.line_num, t.col + 2) {
+            Ok(value) => value,
+            Err(_)
+                if !group.is_empty()
+                    && matches!(group.first(), Some(Value::Symbol(_)))
+                    && !val_str.is_empty()
+                    && val_str
+                        .chars()
+                        .all(|c| c.is_alphanumeric() || c == '_' || c == '-') =>
+            {
+                Value::String(val_str.to_string())
+            }
+            Err(error) => return Err(error),
+        };
         group.push(value);
         i += 1;
     }
@@ -2027,7 +2078,18 @@ fn parse_inline_nested_list(
             break;
         }
 
-        let (sub_val, next_i) = parse_value(tokens, i, ctx)?;
+        let (sub_val, next_i) = if matches!(group.first(), Some(Value::Symbol(_)))
+            && tokens[i].typ == TokenType::Text
+            && !tokens[i].text.is_empty()
+            && tokens[i]
+                .text
+                .chars()
+                .all(|c| c.is_alphanumeric() || c == '_' || c == '-')
+        {
+            (Value::String(tokens[i].text.clone()), i + 1)
+        } else {
+            parse_value(tokens, i, ctx)?
+        };
         group.push(sub_val);
         i = next_i;
         i = skip_stops(tokens, i);
@@ -2165,7 +2227,7 @@ fn parse_key_value_pair(
     if value_part.starts_with('(') && has_key {
         let (tags, rest) = parse_prefix(value_part, ctx, t.line_num, value_col)?;
         if !prefix_takes(rest) {
-            return Err(prefix_without_block(ctx, t.line_num, value_col));
+            return Err(prefix_before_inline(ctx, t.line_num, value_col));
         }
         // The block must be indented under the key, or be a list at its
         // column: a sibling item or property after `- a: (t)` is not its block
@@ -2176,7 +2238,12 @@ fn parse_key_value_pair(
                 || tokens[j].indent < key_col
                 || (tokens[j].indent == key_col && tokens[j].typ != TokenType::Start)
             {
-                return Err(prefix_without_block(ctx, t.line_num, value_col));
+                let mut obj = HashMap::new();
+                obj.insert(key, symbol_from_tags(tags));
+                return Ok((Value::Object(obj), i + 1));
+            }
+            if tokens[j].typ == TokenType::Text && tokens[j].text.starts_with('(') {
+                return Err(prefix_before_inline(ctx, t.line_num, value_col));
             }
         }
         let mut retokened = tokens.to_vec();
@@ -2684,7 +2751,16 @@ fn parse_root_object_property(
     if v_part.starts_with('(') {
         let (tags, rest) = parse_prefix(v_part, ctx, t.line_num, value_col)?;
         if !prefix_takes(rest) {
-            return Err(prefix_without_block(ctx, t.line_num, value_col));
+            return Err(prefix_before_inline(ctx, t.line_num, value_col));
+        }
+        if rest.is_empty() {
+            let j = skip_breaks_and_stops(tokens, i + 1);
+            if j >= tokens.len() || (tokens[j].indent == 0 && tokens[j].typ != TokenType::Start) {
+                return Ok((symbol_from_tags(tags), i + 1));
+            }
+            if tokens[j].typ == TokenType::Text && tokens[j].text.starts_with('(') {
+                return Err(prefix_before_inline(ctx, t.line_num, value_col));
+            }
         }
         let rest_col = value_col + v_part.len() - rest.len();
         let (value, next) = parse_root_object_property(tokens, i, t, rest, rest_col, ctx)?;
@@ -2855,7 +2931,18 @@ fn parse_root_nested_content(
 fn parse_scalar(s: &str, ctx: &ParseContext, line_num: usize, col: usize) -> Result<Value> {
     if let (_, Some(p)) = mask_tags(s) {
         if p == 0 {
-            return Err(prefix_without_block(ctx, line_num, col));
+            let (name, n) = parse_tag(s, ctx, line_num, col)?;
+            let (tags, m) = parse_suffix(&s[n..], ctx, line_num, col + n)?;
+            if n + m != s.len() {
+                return Err(
+                    ParseError::Generic("Unexpected text after a tag".to_string()).with_location(
+                        ctx,
+                        line_num,
+                        col + n + m,
+                    ),
+                );
+            }
+            return Ok(wrap_tags(Value::Symbol(name), tags));
         }
         let atom_end = s[..p].trim_end_matches(' ').len();
         let (tags, n) = parse_suffix(&s[atom_end..], ctx, line_num, col + atom_end)?;
@@ -3249,6 +3336,13 @@ fn wrap_prefix(value: Value, mut tags: Vec<String>) -> Value {
     wrap_tags(value, tags)
 }
 
+/// A tag-line with no block denotes a symbol followed by zero or more suffix
+/// tags. The first name is the symbol; the rest are innermost first.
+fn symbol_from_tags(mut tags: Vec<String>) -> Value {
+    let name = tags.remove(0);
+    wrap_tags(Value::Symbol(name), tags)
+}
+
 /// What follows a line's prefix of tags, or `None` if it has none.
 pub(crate) fn after_prefix(s: &str) -> Option<&str> {
     if !s.starts_with('(') {
@@ -3280,6 +3374,13 @@ fn prefix_without_block(ctx: &ParseContext, line_num: usize, col: usize) -> Pars
     ParseError::Generic(
         "A tag before a value needs a block below it; write the tag after an inline value"
             .to_string(),
+    )
+    .with_location(ctx, line_num, col)
+}
+
+fn prefix_before_inline(ctx: &ParseContext, line_num: usize, col: usize) -> ParseError {
+    ParseError::Generic(
+        "A tag before an inline value is refused; a tag alone is a symbol".to_string(),
     )
     .with_location(ctx, line_num, col)
 }

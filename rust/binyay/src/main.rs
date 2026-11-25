@@ -128,7 +128,7 @@ fn main() {
             }
             // SHON triggers. The expression is scanned now and read after the
             // whole command line is known, so that stdin is never read twice.
-            "[" | "[]" | "[--]" | "-x" | "-b" | "-s" => {
+            "[" | "[]" | "[--]" | "-x" | "-b" | "-s" | "-S" => {
                 if shon_start.is_some() {
                     eprintln!("Error: Multiple SHON expressions not supported");
                     process::exit(1);

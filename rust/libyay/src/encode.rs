@@ -97,6 +97,7 @@ fn encode_yay(value: &Value, indent: usize) -> String {
         }
         Value::String(s) => encode_yay_string(s),
         Value::Reference(uri) => format!("<{}>", uri),
+        Value::Symbol(name) => encode_yay_tag(name),
         Value::Tagged(_, _) => {
             let (tags, payload) = collect_tags(value);
             if is_block_value(payload) {
@@ -179,9 +180,23 @@ fn encode_yay_multiline_object(obj: &HashMap<String, Value>, indent: usize) -> S
 /// dash, one level deeper.
 fn encode_yay_multiline_array(arr: &[Value], indent: usize) -> String {
     let pad = "  ".repeat(indent);
+    let follows_symbol = matches!(arr.first(), Some(Value::Symbol(_)));
     let items: Vec<String> = arr
         .iter()
-        .map(|v| format!("- {}", encode_yay(v, indent + 1)))
+        .map(|v| {
+            let encoded = match v {
+                Value::String(s)
+                    if follows_symbol
+                        && !s.is_empty()
+                        && s.chars()
+                            .all(|c| c.is_alphanumeric() || c == '_' || c == '-') =>
+                {
+                    s.clone()
+                }
+                _ => encode_yay(v, indent + 1),
+            };
+            format!("- {}", encoded)
+        })
         .collect();
     items.join(&format!("\n{}", pad))
 }
@@ -272,6 +287,7 @@ fn is_simple_value(v: &Value) -> bool {
             | Value::String(_)
             | Value::Bytes(_)
             | Value::Reference(_)
+            | Value::Symbol(_)
     )
 }
 
@@ -318,6 +334,7 @@ fn encode_js_inner(value: &Value, indent: usize, is_top_level: bool) -> String {
         }
         Value::String(s) => encode_js_string(s),
         Value::Reference(uri) => format!("reference({})", encode_js_string(uri)),
+        Value::Symbol(name) => format!("symbol({})", encode_js_string(name)),
         Value::Tagged(tag, payload) => format!(
             "tagged({}, {})",
             encode_js_string(tag),
@@ -341,7 +358,9 @@ fn encode_js_inner(value: &Value, indent: usize, is_top_level: bool) -> String {
                     .collect();
                 let joined = items.join(", ");
                 // Use multiline if: any item has newlines, or total line too long
-                if joined.len() < 60 && !items.iter().any(|i| i.contains('\n')) {
+                if contains_symbol(value)
+                    || (joined.len() < 60 && !items.iter().any(|i| i.contains('\n')))
+                {
                     format!("[{}]", joined)
                 } else {
                     // Multiline with trailing comma
@@ -358,8 +377,10 @@ fn encode_js_inner(value: &Value, indent: usize, is_top_level: bool) -> String {
             }
         }
         Value::Object(obj) => {
+            let has_symbol = obj.values().any(contains_symbol);
+            let parenthesize = is_top_level || has_symbol;
             if obj.is_empty() {
-                if is_top_level {
+                if parenthesize {
                     "({})".to_string()
                 } else {
                     "{}".to_string()
@@ -381,16 +402,21 @@ fn encode_js_inner(value: &Value, indent: usize, is_top_level: bool) -> String {
                     })
                     .collect();
                 let joined = items.join(", ");
+                if has_symbol {
+                    return format!("({{ {},\n}})", joined);
+                }
                 // Use multiline if: any item has newlines, or total line too long
-                if joined.len() < 60 && !items.iter().any(|i| i.contains('\n')) {
-                    if is_top_level {
+                if contains_symbol(value)
+                    || (joined.len() < 60 && !items.iter().any(|i| i.contains('\n')))
+                {
+                    if parenthesize {
                         format!("({{ {} }})", joined)
                     } else {
                         format!("{{ {} }}", joined)
                     }
                 } else {
                     // Multiline with trailing comma
-                    if is_top_level {
+                    if parenthesize {
                         format!(
                             "({{\n{},\n{}}})",
                             items
@@ -414,6 +440,16 @@ fn encode_js_inner(value: &Value, indent: usize, is_top_level: bool) -> String {
                 }
             }
         }
+    }
+}
+
+fn contains_symbol(value: &Value) -> bool {
+    match value {
+        Value::Symbol(_) => true,
+        Value::Tagged(_, payload) => contains_symbol(payload),
+        Value::Array(values) => values.iter().any(contains_symbol),
+        Value::Object(values) => values.values().any(contains_symbol),
+        _ => false,
     }
 }
 
@@ -452,6 +488,7 @@ fn encode_go(value: &Value, indent: usize) -> String {
         }
         Value::String(s) => encode_json_string(s),
         Value::Reference(uri) => format!("yay.MustReference({})", encode_json_string(uri)),
+        Value::Symbol(name) => format!("yay.Symbol{{Name: {}}}", encode_json_string(name)),
         Value::Tagged(tag, payload) => format!(
             "yay.Tagged{{Tag: {}, Payload: {}}}",
             encode_json_string(tag),
@@ -472,7 +509,9 @@ fn encode_go(value: &Value, indent: usize) -> String {
                 let items: Vec<String> = arr.iter().map(|v| encode_go(v, indent + 1)).collect();
                 let joined = items.join(", ");
                 // Use multiline if too long or any item has newlines
-                if joined.len() < 60 && !items.iter().any(|i| i.contains('\n')) {
+                if contains_symbol(value)
+                    || (joined.len() < 60 && !items.iter().any(|i| i.contains('\n')))
+                {
                     format!("[]any{{{}}}", joined)
                 } else {
                     format!(
@@ -505,7 +544,9 @@ fn encode_go(value: &Value, indent: usize) -> String {
                     .collect();
                 let joined = items.join(", ");
                 // Use multiline if too long or any item has newlines
-                if joined.len() < 60 && !items.iter().any(|i| i.contains('\n')) {
+                if contains_symbol(value)
+                    || (joined.len() < 60 && !items.iter().any(|i| i.contains('\n')))
+                {
                     format!("map[string]any{{{}}}", joined)
                 } else {
                     format!(
@@ -558,6 +599,7 @@ fn encode_python(value: &Value, indent: usize) -> String {
         }
         Value::String(s) => encode_json_string(s),
         Value::Reference(uri) => format!("Reference({})", encode_json_string(uri)),
+        Value::Symbol(name) => format!("Symbol({})", encode_json_string(name)),
         Value::Tagged(tag, payload) => format!(
             "Tagged({}, {})",
             encode_json_string(tag),
@@ -667,6 +709,7 @@ fn encode_rust(value: &Value, indent: usize) -> String {
         }
         Value::String(s) => format!("Value::String({}.into())", encode_json_string(s)),
         Value::Reference(uri) => format!("Value::reference({}).unwrap()", encode_json_string(uri)),
+        Value::Symbol(name) => format!("Value::Symbol({}.into())", encode_json_string(name)),
         Value::Tagged(tag, payload) => format!(
             "Value::Tagged({}.into(), Box::new({}))",
             encode_json_string(tag),
@@ -686,7 +729,8 @@ fn encode_rust(value: &Value, indent: usize) -> String {
             } else {
                 let items: Vec<String> = arr.iter().map(|v| encode_rust(v, indent + 1)).collect();
                 let single_line = format!("Value::Array(vec![{}])", items.join(", "));
-                if single_line.len() < 50 && !single_line.contains('\n') {
+                if contains_symbol(value) || (single_line.len() < 50 && !single_line.contains('\n'))
+                {
                     single_line
                 } else {
                     format!(
@@ -717,6 +761,9 @@ fn encode_rust(value: &Value, indent: usize) -> String {
                         )
                     })
                     .collect();
+                if contains_symbol(value) {
+                    return format!("Value::Object(HashMap::from([{}]))", items.join(", "));
+                }
                 format!(
                     "Value::Object(HashMap::from([\n{}\n{}]))",
                     items
@@ -770,6 +817,7 @@ fn encode_c_value(value: &Value, indent: usize) -> String {
         }
         Value::String(s) => format!("yay_string({})", encode_c_string(s)),
         Value::Reference(uri) => format!("yay_reference({})", encode_c_string(uri)),
+        Value::Symbol(name) => format!("yay_symbol({})", encode_c_string(name)),
         Value::Tagged(tag, payload) => format!(
             "yay_tagged({}, {})",
             encode_c_string(tag),
@@ -789,7 +837,7 @@ fn encode_c_value(value: &Value, indent: usize) -> String {
             } else {
                 let items: Vec<String> =
                     arr.iter().map(|v| encode_c_value(v, indent + 1)).collect();
-                format_c_macro("YAY_ARRAY", &items, indent)
+                format_c_macro("YAY_ARRAY", &items, indent, arr.iter().any(contains_symbol))
             }
         }
         Value::Object(obj) => {
@@ -802,7 +850,12 @@ fn encode_c_value(value: &Value, indent: usize) -> String {
                     .iter()
                     .flat_map(|k| vec![encode_c_string(k), encode_c_value(&obj[*k], indent + 1)])
                     .collect();
-                format_c_macro("YAY_OBJECT", &items, indent)
+                format_c_macro(
+                    "YAY_OBJECT",
+                    &items,
+                    indent,
+                    obj.values().any(contains_symbol),
+                )
             }
         }
     }
@@ -810,11 +863,11 @@ fn encode_c_value(value: &Value, indent: usize) -> String {
 
 /// Format a macro call, inlining if short enough, otherwise one arg per line.
 /// For YAY_OBJECT, keeps key-value pairs together on the same line when they fit.
-fn format_c_macro(name: &str, args: &[String], indent: usize) -> String {
+fn format_c_macro(name: &str, args: &[String], indent: usize, force_inline: bool) -> String {
     // Try single-line first
     let single = format!("{}({})", name, args.join(", "));
     let prefix_len = indent * C_INDENT.len();
-    if prefix_len + single.len() <= C_MAX_LINE {
+    if force_inline || prefix_len + single.len() <= C_MAX_LINE {
         return single;
     }
 
@@ -904,6 +957,7 @@ fn encode_java(value: &Value, indent: usize) -> String {
         }
         Value::String(s) => encode_java_string(s),
         Value::Reference(uri) => format!("new Reference({})", encode_java_string(uri)),
+        Value::Symbol(name) => format!("new Symbol({})", encode_java_string(name)),
         Value::Tagged(tag, payload) => format!(
             "new Tagged({}, {})",
             encode_java_string(tag),
@@ -1027,6 +1081,7 @@ fn encode_scheme(value: &Value) -> String {
         }
         Value::String(s) => encode_scheme_string(s),
         Value::Reference(uri) => format!("(make-reference {})", encode_scheme_string(uri)),
+        Value::Symbol(name) => format!("(string->symbol {})", encode_json_string(name)),
         Value::Tagged(tag, payload) => format!(
             "(make-tagged {} {})",
             encode_scheme_string(tag),
@@ -1118,6 +1173,7 @@ fn encode_json(value: &Value, indent: usize) -> String {
         }
         Value::String(s) => encode_json_string(s),
         Value::Reference(uri) => encode_json_string(&format!("${}", uri)),
+        Value::Symbol(name) => encode_json_string(&format!("%{}", name)),
         Value::Tagged(tag, payload) => format!(
             "{{\n{}\"#tag\": {},\n{}\"payload\": {}\n{}}}",
             pad1,
@@ -1254,6 +1310,7 @@ fn encode_yson(value: &Value, indent: usize) -> String {
         }
         Value::String(s) => encode_yson_string(s),
         Value::Reference(uri) => encode_json_string(&format!("${}", uri)),
+        Value::Symbol(name) => encode_json_string(&format!("%{}", name)),
         Value::Tagged(tag, payload) => format!(
             "{{\n{}\"#tag\": {},\n{}\"payload\": {}\n{}}}",
             pad1,

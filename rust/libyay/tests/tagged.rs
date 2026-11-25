@@ -109,11 +109,14 @@ fn test_meh_normalizes_tag_spacing() {
         ("- (a)  (b)\n  - 1\n", "- (a) (b)\n  - 1\n"),
         ("a:  (t)\n  b: 1\n", "a: (t)\n  b: 1\n"),
         ("(p)\nx: 1\n", "(p)\nx: 1\n"),
+        ("(t)\n", "(t)\n"),
+        ("a: (t)\nb: 1\n", "a: (t)\nb: 1\n"),
+        ("- a: (t)\n- 1\n", "- a: (t)\n- 1\n"),
     ];
     for (meh, yay) in cases {
         assert_eq!(format_yay(meh).unwrap(), yay, "from {:?}", meh);
     }
-    for refused in ["(t)\n", "a: (t)\nb: 1\n", "a: (t) 1\n", "- a: (t)\n- 1\n"] {
+    for refused in ["a: (t) 1\n"] {
         assert!(format_yay(refused).is_err(), "{:?} formatted", refused);
     }
 }

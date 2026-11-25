@@ -142,6 +142,7 @@ fn parse_string(input: &str, yson: bool) -> Result<(Value, &str), String> {
                     Err(e) => Err(format!("{}: {:?}", e.reason(), s)),
                 };
             }
+            '%' => return Ok((Value::Symbol(s[1..].to_string()), rest)),
             '!' => {
                 // Escaped string - remove the escape prefix
                 return Ok((Value::String(s[1..].to_string()), rest));
@@ -491,6 +492,19 @@ mod tests {
     fn test_parse_escaped_string() {
         let result = parse_yson("\"!*hello\"").unwrap();
         assert_eq!(result, Value::String("*hello".into()));
+    }
+
+    #[test]
+    fn test_symbol_and_percent_string() {
+        use crate::{encode, Format};
+
+        assert_eq!(
+            parse_yson("\"%method-name\"").unwrap(),
+            Value::Symbol("method-name".into())
+        );
+        let string = Value::String("%literal".into());
+        assert_eq!(encode(&string, Format::Yson), "\"!%literal\"");
+        assert_eq!(parse_yson(&encode(&string, Format::Yson)).unwrap(), string);
     }
 
     #[test]
