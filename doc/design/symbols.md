@@ -84,6 +84,10 @@ plan of builder jobs. Not in scope: YAY Schema's matcher for symbols
 (a schema-patterns follow-on), and a CBOR mapping for tagged values and
 references, which have no registered tag to use (§ 4).
 
+The rest of the parity with OCapN and Endo (undefined, CBOR bignums,
+Scheme's null, which a native Scheme symbol named `null` would collide
+with) is [ocapn-endo-parity.md](ocapn-endo-parity.md).
+
 ## 1. The written form
 
 A symbol is written exactly as a tag is, `(name)`, and is a symbol when it
