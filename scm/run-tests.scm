@@ -136,6 +136,9 @@
    ;; Reference: (make-reference "uri")
    ((and (pair? v) (eq? (car v) 'make-reference))
     (make-reference (cadr v)))
+   ;; Symbol: (string->symbol "name")
+   ((and (pair? v) (eq? (car v) 'string->symbol))
+    (string->symbol (cadr v)))
    ;; Vector (array)
    ((vector? v)
     (list->vector (map fixture->yay-value (vector->list v))))
@@ -477,6 +480,25 @@
            "reference-then-comment"
            "reference-unchanged-in-strings"
            "reference-under-block-tag"
+           "symbol-beside-tagged-block"
+           "symbol-empty-property"
+           "symbol-empty"
+           "symbol-escaped"
+           "symbol-inline-array"
+           "symbol-inline-object"
+           "symbol-item-last-line"
+           "symbol-item-property-sibling-item"
+           "symbol-item-property-sibling-property"
+           "symbol-item"
+           "symbol-nested-item-sibling"
+           "symbol-property-sibling-property"
+           "symbol-property"
+           "symbol-root-comment"
+           "symbol-root-tagged-twice"
+           "symbol-root-tagged"
+           "symbol-root"
+           "symbol-spaces"
+           "symbol-unicode"
            "array-item-doublequote-then-comment"
            "array-item-inline-array-then-comment"
            "array-item-inline-bytes-then-comment"
@@ -610,12 +632,9 @@
            "tagged-fused-paren-strict"
            "tagged-inline-value-over-block"
            "tagged-misindented-sibling"
-           "tagged-prefix-at-end-of-document"
-           "tagged-prefix-nested-bullet-sibling"
            "tagged-prefix-on-inline-value"
            "tagged-prefix-on-item-inline"
            "tagged-prefix-over-one-quoted-line"
-           "tagged-prefix-without-block"
            "tagged-property-block-string-text-after-backtick"
            "tagged-quote-escape-is-not-a-tag-escape"
            "tagged-root-block-indented"
@@ -627,8 +646,6 @@
            "tagged-unclosed-paren-escaped"
            "tagged-unescaped-close-paren"
            "tagged-unknown-escape"
-           "tagged-item-property-sibling-item"
-           "tagged-item-property-sibling-property"
            "untagged-item-property-sibling-item"
            "untagged-item-property-sibling-property"
            "reference-as-key"
@@ -645,6 +662,12 @@
            "reference-space-inside"
            "reference-tab-inside"
            "reference-unclosed"
+           "symbol-as-key"
+           "symbol-glued-tag"
+           "symbol-item-prefix-over-symbol"
+           "symbol-prefix-over-symbol"
+           "symbol-root-then-root-symbol"
+           "symbol-then-text"
            "bytearray-inline-invalid-space-after-open"
            "bytearray-inline-in-array-space-after-open"
            "bytearray-inline-in-object-space-after-open"
