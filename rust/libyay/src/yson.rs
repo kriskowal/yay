@@ -108,6 +108,7 @@ fn parse_string(input: &str, yson: bool) -> Result<(Value, &str), String> {
                 let payload = &s[1..];
                 // Special float values
                 match payload {
+                    "undefined" => return Ok((Value::Undefined, rest)),
                     "NaN" => return Ok((Value::Float(f64::NAN), rest)),
                     "Infinity" => return Ok((Value::Float(f64::INFINITY), rest)),
                     "-Infinity" => return Ok((Value::Float(f64::NEG_INFINITY), rest)),
@@ -474,6 +475,16 @@ mod tests {
     fn test_parse_float_nan() {
         let result = parse_yson("\"#NaN\"").unwrap();
         assert!(matches!(result, Value::Float(f) if f.is_nan()));
+    }
+
+    #[test]
+    fn test_undefined_and_hash_string() {
+        use crate::{encode, Format};
+
+        assert_eq!(parse_yson("\"#undefined\"").unwrap(), Value::Undefined);
+        let string = Value::String("#undefined".into());
+        assert_eq!(encode(&string, Format::Yson), "\"!#undefined\"");
+        assert_eq!(parse_yson(&encode(&string, Format::Yson)).unwrap(), string);
     }
 
     #[test]

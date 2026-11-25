@@ -1,13 +1,15 @@
 //! YAY value representation.
 
 use num_bigint::BigInt;
+use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::fmt;
+use std::hash::{Hash, Hasher};
 
 use crate::reference::{InvalidReference, Reference};
 
 /// A YAY value.
-#[derive(Clone, PartialEq)]
+#[derive(Clone)]
 pub enum Value {
     /// Null value.
     Null,
@@ -35,12 +37,130 @@ pub enum Value {
     /// Interned symbol, equal to another symbol with the same name and never
     /// equal to a string.
     Symbol(String),
+    /// Undefined value, distinct from null.
+    Undefined,
+}
+
+impl PartialEq for Value {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Value::Null, Value::Null) | (Value::Undefined, Value::Undefined) => true,
+            (Value::Bool(a), Value::Bool(b)) => a == b,
+            (Value::Integer(a), Value::Integer(b)) => a == b,
+            (Value::Float(a), Value::Float(b)) => {
+                (a.is_nan() && b.is_nan()) || a.to_bits() == b.to_bits()
+            }
+            (Value::String(a), Value::String(b)) => a == b,
+            (Value::Array(a), Value::Array(b)) => a == b,
+            (Value::Object(a), Value::Object(b)) => a == b,
+            (Value::Bytes(a), Value::Bytes(b)) => a == b,
+            (Value::Tagged(at, av), Value::Tagged(bt, bv)) => at == bt && av == bv,
+            (Value::Reference(a), Value::Reference(b)) => a == b,
+            (Value::Symbol(a), Value::Symbol(b)) => a == b,
+            _ => false,
+        }
+    }
+}
+
+impl Eq for Value {}
+
+impl Hash for Value {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.kind_rank().hash(state);
+        match self {
+            Value::Null | Value::Undefined => {}
+            Value::Bool(value) => value.hash(state),
+            Value::Integer(value) => value.hash(state),
+            Value::Float(value) => {
+                let bits = if value.is_nan() {
+                    f64::NAN.to_bits()
+                } else {
+                    value.to_bits()
+                };
+                bits.hash(state);
+            }
+            Value::String(value) | Value::Symbol(value) => value.hash(state),
+            Value::Array(value) => value.hash(state),
+            Value::Object(value) => {
+                let mut entries: Vec<_> = value.iter().collect();
+                entries.sort_by(|a, b| a.0.cmp(b.0));
+                entries.hash(state);
+            }
+            Value::Bytes(value) => value.hash(state),
+            Value::Tagged(tag, payload) => {
+                tag.hash(state);
+                payload.hash(state);
+            }
+            Value::Reference(value) => value.hash(state),
+        }
+    }
+}
+
+impl PartialOrd for Value {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for Value {
+    fn cmp(&self, other: &Self) -> Ordering {
+        let kinds = self.kind_rank().cmp(&other.kind_rank());
+        if kinds != Ordering::Equal {
+            return kinds;
+        }
+        match (self, other) {
+            (Value::Null, Value::Null) | (Value::Undefined, Value::Undefined) => Ordering::Equal,
+            (Value::Bool(a), Value::Bool(b)) => a.cmp(b),
+            (Value::Integer(a), Value::Integer(b)) => a.cmp(b),
+            (Value::Float(a), Value::Float(b)) => {
+                if a.is_nan() && b.is_nan() {
+                    Ordering::Equal
+                } else {
+                    a.total_cmp(b)
+                }
+            }
+            (Value::String(a), Value::String(b)) | (Value::Symbol(a), Value::Symbol(b)) => a.cmp(b),
+            (Value::Array(a), Value::Array(b)) => a.cmp(b),
+            (Value::Object(a), Value::Object(b)) => {
+                let mut a: Vec<_> = a.iter().collect();
+                let mut b: Vec<_> = b.iter().collect();
+                a.sort_by(|x, y| x.0.cmp(y.0));
+                b.sort_by(|x, y| x.0.cmp(y.0));
+                a.cmp(&b)
+            }
+            (Value::Bytes(a), Value::Bytes(b)) => a.cmp(b),
+            (Value::Tagged(at, av), Value::Tagged(bt, bv)) => (at, av).cmp(&(bt, bv)),
+            (Value::Reference(a), Value::Reference(b)) => a.cmp(b),
+            _ => unreachable!("equal value kind ranks have matching variants"),
+        }
+    }
 }
 
 impl Value {
+    fn kind_rank(&self) -> u8 {
+        match self {
+            Value::Null => 0,
+            Value::Bool(_) => 1,
+            Value::Integer(_) => 2,
+            Value::Float(_) => 3,
+            Value::String(_) => 4,
+            Value::Array(_) => 5,
+            Value::Object(_) => 6,
+            Value::Bytes(_) => 7,
+            Value::Tagged(_, _) => 8,
+            Value::Reference(_) => 9,
+            Value::Symbol(_) => 10,
+            Value::Undefined => 11,
+        }
+    }
     /// Returns `true` if this value is null.
     pub fn is_null(&self) -> bool {
         matches!(self, Value::Null)
+    }
+
+    /// Returns `true` if this value is undefined.
+    pub fn is_undefined(&self) -> bool {
+        matches!(self, Value::Undefined)
     }
 
     /// Returns the boolean value if this is a `Bool`.
@@ -195,6 +315,7 @@ impl fmt::Debug for Value {
             Value::Tagged(tag, payload) => write!(f, "{:?} ({:?})", payload, tag),
             Value::Reference(uri) => write!(f, "<{}>", uri),
             Value::Symbol(name) => write!(f, "({})", name),
+            Value::Undefined => write!(f, "undefined"),
         }
     }
 }
@@ -250,5 +371,32 @@ impl From<HashMap<String, Value>> for Value {
 impl From<Vec<u8>> for Value {
     fn from(b: Vec<u8>) -> Self {
         Value::Bytes(b)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::hash_map::DefaultHasher;
+
+    fn hash(value: &Value) -> u64 {
+        let mut hasher = DefaultHasher::new();
+        value.hash(&mut hasher);
+        hasher.finish()
+    }
+
+    #[test]
+    fn undefined_is_its_own_kind_and_orders_last() {
+        assert_eq!(Value::Undefined, Value::Undefined);
+        assert_ne!(Value::Undefined, Value::Null);
+        assert!(Value::Undefined > Value::Symbol("z".into()));
+        assert_ne!(hash(&Value::Undefined), hash(&Value::Null));
+    }
+
+    #[test]
+    fn float_equality_matches_the_yay_model() {
+        assert_eq!(Value::Float(f64::NAN), Value::Float(f64::NAN));
+        assert_ne!(Value::Float(-0.0), Value::Float(0.0));
+        assert_ne!(hash(&Value::Float(-0.0)), hash(&Value::Float(0.0)));
     }
 }

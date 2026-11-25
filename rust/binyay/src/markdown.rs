@@ -263,6 +263,7 @@ pub fn normalize(read: &Read) -> String {
 /// A value's kind, for messages: "a string", "null".
 fn kind(value: &Value) -> &'static str {
     match value {
+        Value::Undefined => "undefined",
         Value::Null => "null",
         Value::Bool(_) => "a boolean",
         Value::Integer(_) | Value::Float(_) => "a number",

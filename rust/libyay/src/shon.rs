@@ -91,7 +91,7 @@ fn check_stdin_once(stdin_reads: usize) -> Result<(), ShonError> {
 }
 
 /// Scan a SHON expression starting with any trigger (`[`, `[]`, `[--]`, `-x`,
-/// `-b` or `-s`) without reading any file or stdin.
+/// `-b`, `-s`, `-S` or `-u`) without reading any file or stdin.
 /// Returns the number of arguments the expression consumes and the number of
 /// times it reads stdin (`-s -` or `-b -`), so that a caller can refuse to read
 /// stdin twice before reading anything.
@@ -102,7 +102,7 @@ pub fn scan_shon(args: &[String]) -> Result<(usize, usize), ShonError> {
 }
 
 /// Parse a SHON expression starting with any trigger (`[`, `[]`, `[--]`, `-x`,
-/// `-b`, `-s` or `-S`). The path `-` reads stdin, at most once per expression.
+/// `-b`, `-s`, `-S` or `-u`). The path `-` reads stdin, at most once per expression.
 /// Returns the parsed value and the number of arguments consumed.
 pub fn parse_shon(args: &[String]) -> Result<(Value, usize), ShonError> {
     let (_, stdin_reads) = scan_shon(args)?;
@@ -116,13 +116,13 @@ fn shon_expression(args: &[String], files: &mut Files) -> Result<(Value, usize),
         Some("-x") => parse_shon_hex(args),
         Some("-b") => shon_file_bytes(args, files),
         Some("-s") => shon_file_string(args, files),
-        Some("-S") => {
+        Some("-S") | Some("-u") => {
             let mut pos = 0;
             let value = parse_value(args, &mut pos, files)?;
             Ok((value, pos))
         }
         _ => Err(ShonError(
-            "Expected '[', '-x', '-b', '-s' or '-S' to start SHON expression".into(),
+            "Expected '[', '-x', '-b', '-s', '-S' or '-u' to start SHON expression".into(),
         )),
     }
 }
@@ -373,6 +373,10 @@ fn parse_value(args: &[String], pos: &mut usize, files: &mut Files) -> Result<Va
         "-n" => {
             *pos += 1;
             Ok(Value::Null)
+        }
+        "-u" => {
+            *pos += 1;
+            Ok(Value::Undefined)
         }
         "-t" => {
             *pos += 1;
@@ -667,6 +671,11 @@ mod tests {
         let (val, consumed) = parse_shon_bracket(&a).unwrap();
         assert_eq!(val, Value::Array(vec![Value::Null]));
         assert_eq!(consumed, 3);
+    }
+
+    #[test]
+    fn test_undefined() {
+        assert_eq!(parse_shon(&args(&["-u"])), Ok((Value::Undefined, 1)));
     }
 
     #[test]

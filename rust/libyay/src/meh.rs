@@ -114,6 +114,7 @@ pub enum ArrayItemValue {
 /// A CST value node
 #[derive(Debug, Clone)]
 pub enum CstValue {
+    Undefined,
     Null,
     Bool(bool),
     Integer(String), // Preserve original formatting (spaces)
@@ -907,6 +908,7 @@ impl<'a> MehParser<'a> {
 
         // Keywords
         match s {
+            "undefined" => return Ok(CstValue::Undefined),
             "null" => return Ok(CstValue::Null),
             "true" => return Ok(CstValue::Bool(true)),
             "false" => return Ok(CstValue::Bool(false)),
@@ -1625,6 +1627,7 @@ impl Transformer {
     /// Measure the formatted width of a value (for inline representation)
     fn measure_value(&self, value: &CstValue) -> usize {
         match value {
+            CstValue::Undefined => 9,
             CstValue::Null => 4,
             CstValue::Bool(true) => 4,
             CstValue::Bool(false) => 5,
@@ -1770,6 +1773,7 @@ impl Transformer {
 
     fn transform_value(&self, value: &CstValue, indent: usize) -> CstValue {
         match value {
+            CstValue::Undefined => CstValue::Undefined,
             CstValue::Null => CstValue::Null,
             CstValue::Bool(b) => CstValue::Bool(*b),
             CstValue::Integer(s) => CstValue::Integer(normalize_number_spaces(s)),
@@ -2728,6 +2732,7 @@ impl Formatter {
 
     fn format_value(&mut self, value: &CstValue) {
         match value {
+            CstValue::Undefined => self.write("undefined"),
             CstValue::Null => self.write("null"),
             CstValue::Bool(true) => self.write("true"),
             CstValue::Bool(false) => self.write("false"),

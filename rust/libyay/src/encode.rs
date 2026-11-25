@@ -4,6 +4,7 @@
 //! literals for various programming languages, as well as YSON format.
 
 use crate::Value;
+use num_traits::ToPrimitive;
 use std::collections::HashMap;
 
 /// Output format for encoding.
@@ -71,6 +72,7 @@ pub fn encode(value: &Value, format: Format) -> String {
 
 fn encode_yay(value: &Value, indent: usize) -> String {
     match value {
+        Value::Undefined => "undefined".to_string(),
         Value::Null => "null".to_string(),
         Value::Bool(true) => "true".to_string(),
         Value::Bool(false) => "false".to_string(),
@@ -267,6 +269,7 @@ fn is_simple_value(v: &Value) -> bool {
     matches!(
         v,
         Value::Null
+            | Value::Undefined
             | Value::Bool(_)
             | Value::Integer(_)
             | Value::Float(_)
@@ -299,6 +302,7 @@ fn encode_js_inner(value: &Value, indent: usize, is_top_level: bool) -> String {
     let pad1 = "  ".repeat(indent + 1);
 
     match value {
+        Value::Undefined => "undefined".to_string(),
         Value::Null => "null".to_string(),
         Value::Bool(true) => "true".to_string(),
         Value::Bool(false) => "false".to_string(),
@@ -448,10 +452,14 @@ fn encode_go(value: &Value, indent: usize) -> String {
     let pad1 = "\t".repeat(indent + 1);
 
     match value {
+        Value::Undefined => "yay.Undefined{}".to_string(),
         Value::Null => "nil".to_string(),
         Value::Bool(true) => "true".to_string(),
         Value::Bool(false) => "false".to_string(),
-        Value::Integer(n) => format!("big.NewInt({})", n),
+        Value::Integer(n) => match n.to_i64() {
+            Some(n) => format!("big.NewInt({})", n),
+            None => format!("BigInt({})", encode_json_string(&n.to_string())),
+        },
         Value::Float(f) => {
             if f.is_nan() {
                 "math.NaN()".to_string()
@@ -559,6 +567,7 @@ fn encode_python(value: &Value, indent: usize) -> String {
     let pad1 = "    ".repeat(indent + 1);
 
     match value {
+        Value::Undefined => "UNDEFINED".to_string(),
         Value::Null => "None".to_string(),
         Value::Bool(true) => "True".to_string(),
         Value::Bool(false) => "False".to_string(),
@@ -670,6 +679,7 @@ fn encode_rust(value: &Value, indent: usize) -> String {
     let pad1 = "    ".repeat(indent + 1);
 
     match value {
+        Value::Undefined => "Value::Undefined".to_string(),
         Value::Null => "Value::Null".to_string(),
         Value::Bool(b) => format!("Value::Bool({})", b),
         Value::Integer(n) => format!("Value::Integer({}.into())", n),
@@ -747,7 +757,9 @@ fn encode_rust(value: &Value, indent: usize) -> String {
                         )
                     })
                     .collect();
-                if contains_symbol(value) {
+                if contains_symbol(value)
+                    || (indent > 0 && obj.values().any(|value| value == &Value::Undefined))
+                {
                     return format!("Value::Object(HashMap::from([{}]))", items.join(", "));
                 }
                 format!(
@@ -777,10 +789,18 @@ fn encode_c(value: &Value) -> String {
 
 fn encode_c_value(value: &Value, indent: usize) -> String {
     match value {
+        Value::Undefined => "yay_undefined()".to_string(),
         Value::Null => "yay_null()".to_string(),
         Value::Bool(true) => "yay_bool(true)".to_string(),
         Value::Bool(false) => "yay_bool(false)".to_string(),
-        Value::Integer(n) => format!("yay_int({})", n),
+        Value::Integer(n) => match n.to_i64() {
+            Some(n) => format!("yay_int({})", n),
+            None => format!(
+                "yay_int_from_str({}, {})",
+                encode_c_string(&n.magnitude().to_string()),
+                n.sign() == num_bigint::Sign::Minus
+            ),
+        },
         Value::Float(f) => {
             if f.is_nan() {
                 "yay_float(NAN)".to_string()
@@ -917,6 +937,7 @@ fn encode_java(value: &Value, indent: usize) -> String {
     let pad1 = "    ".repeat(indent + 1);
 
     match value {
+        Value::Undefined => "Undefined.INSTANCE".to_string(),
         Value::Null => "null".to_string(),
         Value::Bool(true) => "true".to_string(),
         Value::Bool(false) => "false".to_string(),
@@ -966,14 +987,20 @@ fn encode_java(value: &Value, indent: usize) -> String {
             } else {
                 // Always try single-line first, only go multi-line if items are multi-line
                 let items: Vec<String> = arr.iter().map(|v| encode_java(v, 0)).collect();
-                let single_line = format!("List.of({})", items.join(", "));
+                let constructor = if arr.iter().any(|value| matches!(value, Value::Null)) {
+                    "Arrays.asList"
+                } else {
+                    "List.of"
+                };
+                let single_line = format!("{}({})", constructor, items.join(", "));
                 if !items.iter().any(|i| i.contains('\n')) {
                     single_line
                 } else {
                     let items: Vec<String> =
                         arr.iter().map(|v| encode_java(v, indent + 1)).collect();
                     format!(
-                        "List.of(\n{}\n{})",
+                        "{}(\n{}\n{})",
+                        constructor,
                         items
                             .iter()
                             .map(|i| format!("{}{}", pad1, i))
@@ -1041,7 +1068,8 @@ fn encode_java_string(s: &str) -> String {
 
 fn encode_scheme(value: &Value) -> String {
     match value {
-        Value::Null => "'null".to_string(),
+        Value::Undefined => "yay-undefined".to_string(),
+        Value::Null => "yay-null".to_string(),
         Value::Bool(true) => "#t".to_string(),
         Value::Bool(false) => "#f".to_string(),
         Value::Integer(n) => n.to_string(),
@@ -1146,6 +1174,7 @@ fn encode_json(value: &Value, indent: usize) -> String {
     let pad1 = "  ".repeat(indent + 1);
 
     match value {
+        Value::Undefined => encode_json_string("#undefined"),
         Value::Null => "null".to_string(),
         Value::Bool(true) => "true".to_string(),
         Value::Bool(false) => "false".to_string(),
@@ -1276,6 +1305,7 @@ fn encode_yson(value: &Value, indent: usize) -> String {
     let pad1 = "  ".repeat(indent + 1);
 
     match value {
+        Value::Undefined => encode_json_string("#undefined"),
         Value::Null => "null".to_string(),
         Value::Bool(true) => "true".to_string(),
         Value::Bool(false) => "false".to_string(),

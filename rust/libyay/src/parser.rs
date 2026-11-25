@@ -331,6 +331,7 @@ fn strip_inline_comment_raw(s: &str) -> &str {
 /// Check if s is a YAY keyword and return its value.
 fn parse_keyword(s: &str) -> Option<Value> {
     match s {
+        "undefined" => Some(Value::Undefined),
         "null" => Some(Value::Null),
         "true" => Some(Value::Bool(true)),
         "false" => Some(Value::Bool(false)),
@@ -1206,6 +1207,10 @@ fn parse_inline_atom(
     if s.starts_with('\'') {
         let (str_val, consumed) = parse_inline_single_quoted_string(s)?;
         return Ok((Value::String(str_val), consumed));
+    }
+
+    if s.starts_with("undefined") {
+        return Ok((Value::Undefined, 9));
     }
 
     if s.starts_with("true") {
@@ -2941,6 +2946,14 @@ fn parse_scalar_atom(s: &str, ctx: &ParseContext, line_num: usize, col: usize) -
     if let Some(v) = parse_keyword(s) {
         return Ok(v);
     }
+    if s.starts_with("undefined") {
+        let c = s[9..].chars().next().unwrap_or('?');
+        return Err(ParseError::UnexpectedChar(c, String::new()).with_location(
+            ctx,
+            line_num,
+            col + 9,
+        ));
+    }
 
     // Check for uppercase E in exponent (must be lowercase)
     if let Some(e_pos) = s.find('E') {
@@ -3367,6 +3380,7 @@ mod tests {
 
     #[test]
     fn test_parse_keyword() {
+        assert_eq!(parse_keyword("undefined"), Some(Value::Undefined));
         assert_eq!(parse_keyword("null"), Some(Value::Null));
         assert_eq!(parse_keyword("true"), Some(Value::Bool(true)));
         assert_eq!(parse_keyword("false"), Some(Value::Bool(false)));

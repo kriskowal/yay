@@ -13,6 +13,7 @@ use libyay::{encode, parse, parse_with_filename, Format, Value};
 /// Compare two Values, treating NaN as equal to NaN
 fn values_equal(a: &Value, b: &Value) -> bool {
     match (a, b) {
+        (Value::Undefined, Value::Undefined) => true,
         (Value::Null, Value::Null) => true,
         (Value::Bool(a), Value::Bool(b)) => a == b,
         (Value::Integer(a), Value::Integer(b)) => a == b,
