@@ -43,6 +43,9 @@ Parses a YAY document string and returns the corresponding JavaScript value.
   hook sees it. A document with a reference and no hook is refused, naming
   the reference and its location; a document without references needs no
   hook. There is no default reference value.
+- `options.decodeSymbol(name)` - Turn a symbol's name into the caller's
+  value. The default is `symbol`, the symbol record below. A caller that
+  needs JavaScript registry symbols may use `name => Symbol.for(name)`.
 - `options.bytes` - How to make a byte value. The default is a plain
   `Uint8Array`. `"immutable"` makes the immutable byteArray that the locked
   `@endo/pass-style` accepts, a hardened immutable `ArrayBuffer` (that
@@ -73,6 +76,24 @@ parseYay('a: 10 (s)');
 // => { a: tagged("s", 10n) }
 parseYay('(rgb)\n- 255\n- 136\n- 0');
 // => tagged("rgb", [255n, 136n, 0n])
+```
+
+### `symbol(name)`, `isSymbol(value)`
+
+A symbol is a name distinguished from a string. `symbol` returns a frozen
+record on `Object.prototype` with exactly two non-enumerable properties:
+`Symbol.for("passStyle")` is `"symbol"`, and `Symbol.toStringTag` is the
+name. `isSymbol` recognizes exactly that shape. Symbols with equal names
+compare equal under Node's deep equality, while remaining distinct from
+strings and tagged values.
+
+```js
+import { parseYay, symbol } from 'libyay';
+
+parseYay('(method-name)');
+// => symbol("method-name")
+parseYay('(@@iterator)');
+// => symbol("@@iterator"), with no well-known-symbol rule
 ```
 
 ### `reference(uri)`, `isReference(value)`, `Reference`
@@ -141,6 +162,7 @@ fromCapData(
 | bytes | `Uint8Array`, or `ArrayBuffer` with `bytes: 'immutable'` |
 | tagged | Endo-shaped record from `tagged(tag, payload)` |
 | reference | the decode hook's value; `Reference` from `reference(uri)` |
+| symbol | frozen symbol record from `symbol(name)`, or the decode hook's value |
 
 # YAY Format
 

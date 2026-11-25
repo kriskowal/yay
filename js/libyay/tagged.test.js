@@ -114,15 +114,12 @@ describe("tagged values: blocks", () => {
       2n,
     ]);
   });
-  it("refuses a prefix with no block below", () => {
+  it("refuses a prefix over an inline value or malformed block", () => {
     for (const bad of [
-      "(t)\n",
       "(t) `\n  x\n",
-      "a: (t)\nb: 1\n",
       "a: (t) 1\n",
-      "- a: (t)\n- 1\n",
-      "- (t)\n- 1\n",
-      "x:\n  a: (t)\n  b: 1\n",
+      "a: (t) [1]\n",
+      "- (t) 'x'\n",
     ]) {
       assert.throws(() => parseYay(bad), JSON.stringify(bad));
     }
