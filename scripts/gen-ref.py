@@ -70,7 +70,7 @@ SECTIONS = [
      "Blocks nest by indentation; inline values nest by brackets and stay on "
      "one line. YAY limits nesting depth, and the corpus shows where."),
     ("tagged", "Tagged values", ["tagged", "untagged"], ["Tagged Values"],
-     "A tagged value pairs a tag, written <code>#name</code>, with one payload."),
+     "A tagged value pairs a tag, written in parentheses, <code>(name)</code>, with one payload."),
     ("references", "References", ["reference"], ["References"],
      "A reference holds a URI or IRI as written. It designates; nothing "
      "dereferences it."),
@@ -611,7 +611,7 @@ CLI_RUNS = [
     ("Check that a document is already formatted", ["--check", "-t", "yay", "test/meh/block-string-separator.spaced.meh"]),
     ("SHON: an object from arguments", ["-t", "yson", "[", "--name", "hello", "--count", "42", "]"]),
     ("SHON: bytes", ["-t", "yson", "-x", "cafe"]),
-    ("An unknown format: exit status 2", ["-t", "xml", "test/yay/null-literal.yay"]),
+    ("An unknown format: exit status 1", ["-t", "xml", "test/yay/null-literal.yay"]),
 ]
 
 
@@ -644,8 +644,8 @@ def gen_bin(out, yay_bin):
             "or <code>brew install kriskowal/tap/yay</code>.</p>",
             "<h2 id=\"help\">Usage</h2><p>The tool's own help, <code>yay --help</code>:</p>",
             f"<pre><code>{esc(help_text)}</code></pre>",
-            "<h2 id=\"exit\">Exit status</h2><p>0 on success; 1 when the input is invalid, "
-            "a check fails or a conversion is impossible; 2 when the command line itself is "
+            "<h2 id=\"exit\">Exit status</h2><p>0 on success; 1 on any failure: the input is invalid, "
+            "a check fails, a conversion is impossible or the command line itself is "
             "wrong. Errors go to standard error. The runs below show each.</p>",
             "<h2 id=\"runs\">Examples</h2><p>Each command below was run from the root of the "
             "YAY repository against a file of the test corpus, and its output (standard output, "
