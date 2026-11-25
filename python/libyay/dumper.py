@@ -7,6 +7,7 @@ import re
 from typing import Any, TextIO
 
 from .reference import Reference, check_uri
+from .symbol import Symbol
 from .tagged import Tagged
 
 
@@ -157,6 +158,9 @@ def _format_value(value: Any, indent: int = 0, inline: bool = False) -> str:
         if fault is not None:
             raise ValueError(f"Cannot write reference {value.uri!r}: {fault[0]}")
         return f"<{value.uri}>"
+
+    if isinstance(value, Symbol):
+        return _format_tag(value.name)
 
     if isinstance(value, list):
         if inline or not value:

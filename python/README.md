@@ -82,6 +82,19 @@ yay.loads("home: <https://kriskowal.com/>\n")
 # {'home': Reference(uri='https://kriskowal.com/')}
 ```
 
+### `Symbol(name)`
+
+A symbol, `(list)`: a frozen dataclass holding its string name. Symbols are
+equal and hash alike when their names are equal; a symbol never equals its
+name or a tagged value. A symbol followed by tags remains distinct from a tag
+before a block: `(value) (tag)` is a tagged symbol, while `(tag)` above a block
+tags that block. `dumps` writes a symbol in parentheses with tag-style escapes.
+
+```python
+yay.loads("type: (list)\n")
+# {'type': Symbol(name='list')}
+```
+
 ## Type Mapping
 
 | YAY Type | Python Type | Notes |
@@ -96,6 +109,7 @@ yay.loads("home: <https://kriskowal.com/>\n")
 | bytes | `bytes` | |
 | tagged | `Tagged` | `Tagged(tag, payload)`, a frozen dataclass |
 | reference | `Reference` | `Reference(uri)`, a frozen dataclass |
+| symbol | `Symbol` | `Symbol(name)`, a frozen dataclass |
 
 # YAY Format
 
