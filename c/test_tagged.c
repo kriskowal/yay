@@ -113,7 +113,7 @@ static void test_escapes_and_nesting(void) {
 
     const char *refused[] = {
         "a: 1 (x\\\"y)\n", "a: 1 (x\\(y)\n", "a: 1 (x\n", "a: 1  (t)\n",
-        "a: 1 (t)  b\n", "a: (t)\n", "- (t) 1\n", "(t)\n1\n",
+        "a: 1 (t)  b\n", "- (t) 1\n", "(t)\n1\n",
         "a: [1(t)]\n", "a: {b: 'x'(t)}\n",
     };
     for (size_t i = 0; i < sizeof(refused) / sizeof(refused[0]); i++) {

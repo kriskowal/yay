@@ -6,7 +6,7 @@ LDFLAGS = -lm
 
 # Source files
 SRCS = yay.c
-TEST_SRCS = test_yay.c test_tagged.c test_references.c
+TEST_SRCS = test_yay.c test_tagged.c test_references.c test_symbols.c
 
 # Object files
 OBJS = $(SRCS:.c=.o)
@@ -39,7 +39,7 @@ $(TEST): $(TEST_OBJS) $(LIB) fixtures_gen.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 # The suites the test runner calls
-test_yay.o test_tagged.o test_references.o: test_suites.h
+test_yay.o test_tagged.o test_references.o test_symbols.o: test_suites.h
 
 # Test runner depends on generated fixtures
 test_yay.o: test_yay.c yay.h fixtures_gen.h

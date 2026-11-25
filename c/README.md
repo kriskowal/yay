@@ -79,6 +79,7 @@ case YAY_ARRAY:   printf("array: %zu items\n", v->data.array.length); break;
 case YAY_OBJECT:  printf("object: %zu pairs\n", v->data.object.length); break;
 case YAY_TAGGED:  printf("tagged: (%s)\n", v->data.tagged.tag); break;
 case YAY_REFERENCE: printf("reference: <%s>\n", v->data.reference); break;
+case YAY_SYMBOL:  printf("symbol: (%s)\n", v->data.name); break;
 }
 ```
 
@@ -166,6 +167,18 @@ yay_result_t r = yay_parse("<ocapn://a.tcp> (Counter)\n", 0, NULL);
 /* r.value->type == YAY_TAGGED, its payload a YAY_REFERENCE */
 ```
 
+### Symbols
+
+A symbol, `(method-name)`, has type `YAY_SYMBOL` and its UTF-8 name in
+`data.name`. `yay_symbol(name)` makes one and copies the name. Symbols are
+equal by name; a symbol never equals a string with the same text or a tagged
+value whose tag has the same text.
+
+```c
+yay_result_t r = yay_parse("(method-name)\n", 0, NULL);
+/* r.value->type == YAY_SYMBOL, name "method-name" */
+```
+
 ## Code Generation
 
 The [`yay` CLI](../CLI.md) can generate C expressions from YAY documents:
@@ -207,6 +220,7 @@ YAY_OBJECT(
 | bytes | `uint8_t *` | With length field |
 | tagged | `YAY_TAGGED` | `data.tagged.tag` and `data.tagged.payload` |
 | reference | `YAY_REFERENCE` | `data.reference`, from `yay_reference(uri)` |
+| symbol | `YAY_SYMBOL` | `data.name`, from `yay_symbol(name)` |
 
 # YAY Format
 
