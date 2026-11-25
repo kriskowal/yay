@@ -2,10 +2,43 @@
 
 Status: proposed, 2026-11-24, against the 3.0.0 release branch
 (`tower/pr-upstream-3-0-0` at `70f1f8e`); revised 2026-11-25 after Kris's
-review. Extends [tagged-values.md](tagged-values.md) and
+review, and again on 2026-11-25 for the JavaScript reification (third
+edition, below). Extends [tagged-values.md](tagged-values.md) and
 [references.md](references.md).
 
-## Revision of 2026-11-25
+## Third edition, 2026-11-25: the symbol record
+
+On 2026-11-25 Kris asked that the default JavaScript representation follow
+the one Endo's symbols are converging on, `{[Symbol.for('passStyle')]:
+'symbol', [Symbol.toStringTag]: symbolName}`, because it works with
+arbitrary deep equality and is not a registry-stuffing attack vector, and
+that it match upstream's enumerability. This edition changes only the
+JavaScript side:
+
+- **libyay's `symbol(name)` returns the symbol record**, not
+  `Symbol.for(name)`: a frozen object inheriting from `Object.prototype`
+  with exactly two own properties, `Symbol.for("passStyle")` valued
+  `"symbol"` and `Symbol.toStringTag` valued the name, both non-enumerable,
+  non-writable and non-configurable (§ 3, "The symbol record").
+- **Upstream.** The shape is the one in
+  [endojs/endo-but-for-bots#1156](https://github.com/endojs/endo-but-for-bots/pull/1156),
+  "docs(pass-style): design a Node-condition-gated reified-symbol variant",
+  open against `llm`, head `6362c8602b79ca113df081a6483ba5b100735c71`
+  (2026-10-10): a design only, with no implementation on `llm` or any
+  branch. `llm` at `036876777` (2026-11-17) still passes primitive
+  registered and well-known symbols. The flags, the prototype and the
+  freezing are therefore taken from Endo's tagged record, `makeTagged`
+  and `confirmTagRecord` on `llm`, whose two shared keys are the same
+  two; § 3 says where the evidence ends.
+- **The writer** accepts the record and, as a convenience, a registered
+  symbol; it refuses well-known and unregistered symbols as before.
+- **`decodeSymbol(name)`** stays, so a caller can still choose
+  `Symbol.for(name)` (Endo today) or anything else.
+- No change to the written form, the model, YSON, JSON, SHON, MEH, CBOR or
+  the other six ports; the CapData bridge's wire is unchanged.
+- Open question 1 is settled by Kris's word; questions 9 and 10 are new.
+
+## Second edition, 2026-11-25
 
 Kris reviewed the first edition (927cbb2) on 2026-11-24 and marked two
 blocks. This edition folds both in:
@@ -14,8 +47,9 @@ blocks. This edition folds both in:
   supporting well-known symbols." YAY gives well-known symbols no meaning:
   `(@@iterator)` is the registered symbol named `@@iterator` in every
   port, JavaScript included. § 3 drops the rule, the corpus drops its two
-  cases, and the open question on it is settled. `Symbol.for(name)` stays
-  the JavaScript reification, more simply than before (§ 3). The one place
+  cases, and the open question on it is settled. `Symbol.for(name)` stayed
+  the JavaScript reification in that edition, more simply than before;
+  the third edition replaces it. The one place
   Endo's current `@@` convention still shows is the CapData bridge, which
   escapes a name that begins with `@@` so Endo does not read it as a
   well-known symbol.
@@ -101,8 +135,9 @@ expected indent on the next content line are a prefix; otherwise they are a
 symbol and its suffix.
 
 **The empty symbol.** `()` is the empty tag today, so `()` alone is the
-symbol with the empty name, `symbol("")`. Nothing special is needed; Endo
-accepts `Symbol.for("")` as passable.
+symbol with the empty name, `symbol("")`. Nothing special is needed;
+the record holds `""` as its `Symbol.toStringTag`, and Endo accepts
+`Symbol.for("")` as passable.
 
 **Characters and escapes** are a tag's: inside the parentheses the name
 reads as a double-quoted string does, `\)` in the place of `\"`, spaces
@@ -171,7 +206,7 @@ it.
 
 | Target | Symbol as |
 |---|---|
-| `js` | `symbol(name)`: `Symbol.for(name)` for every name; a `decodeSymbol(name)` option overrides it, as `decodeReference` does for references |
+| `js` | `symbol(name)`: the symbol record, `{[Symbol.for("passStyle")]: "symbol", [Symbol.toStringTag]: name}`, both non-enumerable, frozen; a `decodeSymbol(name)` option overrides it (`Symbol.for` among the choices), as `decodeReference` does for references |
 | `rust` | `Value::Symbol(String)` |
 | `python` | a frozen dataclass `Symbol(name: str)`, `__eq__` and `__hash__` by name, as OCapN's Python has `Symbol('name')` |
 | `go` | `type Symbol struct { Name string }`, comparable |
@@ -180,27 +215,114 @@ it.
 | `scheme` | a native interned symbol, `(string->symbol name)`; `'method-name` in `-t scheme` when the name is a plain identifier, `(string->symbol "…")` otherwise; the empty name is `(string->symbol "")` |
 | `md`, `yd` | front matter holds symbols as YAY does |
 
-**JavaScript.** `symbol(name)` returns the registered symbol `Symbol.for(name)`,
-which is `===` to every other symbol of that name, is what Endo's
-`passStyleOf` calls `'symbol'` today, and is what CBOR tag 280's
-specification says a JavaScript decoder makes of its string form (§ 4).
-Every name is plain: `(@@iterator)` is `Symbol.for("@@iterator")`, never
-`Symbol.iterator`, and no name is reserved or refused. `isSymbol(v)` is
-`typeof v === "symbol" && Symbol.keyFor(v) !== undefined`, and the writer
-refuses a symbol with no registered key (a well-known symbol or one from
-`Symbol()`) as it refuses any value outside the model. Dropping the `@@`
-rule leaves this choice standing and simpler: registered symbols intern by
-name, as YAY's model does, and the writer's inverse is `Symbol.keyFor`
-alone. The alternative, OCapN's
-proposed envelope `{[Symbol.for('passStyle')]: 'symbol', [Symbol.toStringTag]: name}`,
-is what libyay's `tagged()` already does for tagged values, avoids the
-registry-stuffing hazard of `Symbol.for` on untrusted input, and is the
-direction Kris and Mark Miller wrote into the OCapN draft; but Endo does
-not pass it today, so a document would not round-trip through
-`makeMarshal`. The hook lets a caller choose it now, and libyay switches
-when Endo does, as a major version. The parser's own hazard, interning
-every name in an untrusted document, is the caller's to bound through
-`decodeSymbol`; the design note says so.
+**JavaScript: the symbol record.** `symbol(name)` returns a frozen record
+in the shape Endo is converging on, as libyay's `tagged()` already returns
+the shape of Endo's `makeTagged`:
+
+```js
+const PASS_STYLE = Symbol.for("passStyle");
+
+function symbol(name) {
+  if (typeof name !== "string") {
+    throw new TypeError("A symbol's name must be a string");
+  }
+  return Object.freeze(
+    Object.create(Object.prototype, {
+      [PASS_STYLE]: { value: "symbol" },
+      [Symbol.toStringTag]: { value: name },
+    }),
+  );
+}
+```
+
+| Key | Value | Flags |
+|---|---|---|
+| `Symbol.for("passStyle")` | `"symbol"` | not enumerable, writable or configurable |
+| `Symbol.toStringTag` | the name, any string | not enumerable, writable or configurable |
+
+The prototype is `Object.prototype`; there are no other own properties;
+the record is frozen. It is shallow, so freezing is hardening: a hardened
+environment's `harden` finds nothing more to do. libyay needs no
+`@endo/pass-style`: the key is the registered `Symbol.for("passStyle")`,
+the same symbol as Endo's `PASS_STYLE`, which `tagged()` already uses.
+`isSymbol(v)` is true for exactly this shape, read through
+`Object.getOwnPropertyDescriptors` as `isTagged` does: a frozen object
+inheriting from `Object.prototype`, with exactly those two own keys, both
+data properties with all three flags false, the first `"symbol"` and the
+second a string. A tagged record has a third key, `payload`, and a
+`"tagged"` pass style, so neither predicate accepts the other's record.
+
+*Where the shape comes from.* Kris's sketch and
+[endojs/endo-but-for-bots#1156](https://github.com/endojs/endo-but-for-bots/pull/1156)
+(open against `llm`, head `6362c86`, a design with no implementation) give
+the same two keys and values; its description calls the record "a plain
+hardened object". The flags are not in that description, and the design
+document itself was not read: the tower's foreign-content screen halted it
+(prompt-injection equipoise, 0.34). So the flags, the prototype and the
+freezing follow Endo's tagged record on `llm` at `036876777`:
+`makeTagged` defines `[PASS_STYLE]` and `[Symbol.toStringTag]` with only a
+`value`, so non-enumerable, non-writable and non-configurable, on
+`Object.create(Object.prototype, …)`, hardened; and `confirmTagRecord`,
+which any `PASS_STYLE`-keyed record passes through, requires both to be own
+non-enumerable data properties, the record frozen and its prototype
+`Object.prototype`. The PR proposes that `passStyleOf` recognize the record
+by that same dispatch, `inner[PASS_STYLE]` looked up in its `HelperTable`,
+with a `symbol` entry; it names no maker function. If the implementation,
+when it lands, differs in any flag, libyay follows it (open question 9).
+
+*Why.* Two reasons, Kris's:
+
+- **No registry stuffing.** `Symbol.for(name)` adds every new name to the
+  realm's global symbol registry, which is unbounded, lives as long as the
+  realm, is never collected and is shared by every compartment. A parser
+  that calls it on each `(name)` in an untrusted document lets that
+  document grow the registry without bound. The record is an ordinary
+  object, collected when dropped; parsing interns nothing.
+- **Deep equality on plain records.** The record is data: two records of
+  the same name are structurally equal, records of different names are
+  not, and generic tools treat a symbol like any other record in a tree.
+  Node 22, `util.isDeepStrictEqual`:
+
+```js
+isDeepStrictEqual(symbol("list"), symbol("list"));      // true
+isDeepStrictEqual(symbol("list"), symbol("map"));       // false
+isDeepStrictEqual({ kind: [symbol("add")] },
+                  { kind: [symbol("add")] });           // true
+symbol("add") === symbol("add");                        // false: compare by content
+```
+
+  Node tells the names apart through `Object.prototype.toString`, which
+  reads `Symbol.toStringTag` (`"[object list]"` against `"[object map]"`);
+  it skips non-enumerable keys, so it does not see the pass style, and a
+  frozen record with only a `Symbol.toStringTag` of `"list"` compares equal
+  to `symbol("list")`. Code that must tell them apart asks `isSymbol`. The
+  record is not `===` to another of the same name: YAY's model compares
+  symbols by name, and so does the record, structurally.
+
+*What `@endo` code gets.* Under the variant #1156 designs, selected per
+process with Node's `-C pass-style-symbol` condition and not the default,
+the record is Endo's own passable symbol: `passStyleOf` says `"symbol"`
+and marshal writes `%name` as before, since the wire does not change. In
+Endo as released and on `llm` today, `passStyleOf` refuses the record
+("Unrecognized PassStyle"), so a caller who hands parsed YAY to Endo's
+marshal passes `decodeSymbol: name => Symbol.for(name)` and gets Endo's
+current symbols. The CapData bridge needs neither: it works on `%name`.
+
+*The writer* accepts the record and, as a convenience, a registered
+symbol, written as `Symbol.keyFor(v)`, so Endo's current passable symbols
+encode without conversion. It refuses a well-known symbol or one from
+`Symbol()`, which have no name in YAY's model, as it refuses any value
+outside it. Recommended (open question 10): accept both, since refusing
+registered symbols would make every Endo value with a symbol fail to
+encode until Endo changes, and accepting one costs a `typeof` test.
+
+*The hook.* `decodeSymbol(name)` stays, as `decodeReference` does for
+references: the parser calls it for each symbol and uses what it returns.
+The default is `symbol`, the record; `name => Symbol.for(name)` gives
+Endo's current symbols, at the registry cost above, which is then the
+caller's to bound; Scheme-like hosts can intern into a table of their own.
+`yay -t js` writes `symbol("name")`, as it writes `tagged(…)`, so generated
+code builds the record with libyay's export.
 
 **YSON** writes a symbol as smallcaps does, the string `%name` with the
 name verbatim, and reads `%name` back as a symbol. A string that begins with `%` takes the `!`
@@ -209,10 +331,14 @@ must add to their special set if it is missing (`yson.rs` handles `#`, `+`,
 `-`, `*`, `$` and `!` today). `ysonToCapData` and `capDataToYson` carry
 `%name` unchanged, with one exception while Endo keeps its `@@`
 convention (`passableSymbolForName` in `@endo/pass-style`, which reads
-`%@@x` as the well-known `Symbol.x` and `%@@@@x` as `Symbol.for("@@x")`):
+`%@@x` as the well-known `Symbol.x` and `%@@@@x` as `Symbol.for("@@x")`;
+endo-but-for-bots#1156 leaves a wire-level ban on well-known names open):
 `ysonToCapData` writes a name that begins with `@@` with a second `@@`,
 `%@@@@iterator`, and `capDataToYson` removes it, so Endo's `fromCapData`
-decodes `(@@iterator)` as `Symbol.for("@@iterator")`. A smallcaps `%@@x`
+decodes `(@@iterator)` as `Symbol.for("@@iterator")` today. The bridge
+works on the wire, `%name`, so the record changes nothing in it:
+`capDataToYson` makes each symbol through `decodeSymbol`, and
+`ysonToCapData` takes the name from a record or a registered symbol. A smallcaps `%@@x`
 that is not so escaped is an Endo well-known symbol, which YAY cannot hold,
 and `capDataToYson` refuses it. When Endo drops well-known symbols, the
 escape goes with them, in the bridge alone.
@@ -344,7 +470,11 @@ nay, and their message changes to name the symbol reading
 MEH: `symbol-loose-tags.loose.meh` (`a:(s)(t)`, root `(a)(b)`) with its
 `.yay`. YSON: `%name` both ways and `!%literal` for the string, in the Rust
 YSON tests and `codec.test.js`. CapData: `capdata.test.js` round-trips
-`(method-name)` through `makeMarshal` to `Symbol.for("method-name")`, and
+`(method-name)` through `makeMarshal` to `Symbol.for("method-name")` and
+back to `symbol("method-name")`, the record; `symbol.test.js` checks the
+record's descriptors, prototype and freezing, `isSymbol` on a record, on a
+look-alike with a third key or an enumerable flag, and on a tagged record,
+and the deep-equality example of § 3; and
 the bridge's escape: a YAY symbol named `@@iterator` to `%@@@@iterator` and
 `Symbol.for("@@iterator")` and back, and Endo's `%@@iterator` refused.
 SHON: `-S list`, `-S ""`.
@@ -370,7 +500,8 @@ design; the spec and corpus land first and the ports fan out from it.
 2. `build-yay-symbols-rust`: `Value::Symbol`, lexer and parser, writer,
    MEH, YSON, SHON `-S`, CBOR tag 280 both ways, YAML and TOML refusing,
    every `-t <lang>` generator.
-3. `build-yay-symbols-js`: parser, `symbol`, `isSymbol`, `decodeSymbol`,
+3. `build-yay-symbols-js`: parser, `symbol` (the record), `isSymbol`,
+   `decodeSymbol`, the writer accepting the record and registered symbols,
    YSON and the CapData bridge with its `@@` escape, Endo tests.
 4. `build-yay-symbols-python`, 5. `-go`, 6. `-c`, 7. `-java`,
    8. `-scheme`: each port's type, parser and writer where it has one.
@@ -385,9 +516,18 @@ design; the spec and corpus land first and the ports fan out from it.
 - Considered and rejected: refusing `()` as a symbol. Reason: a special
   case for no gain; the empty tag already exists and the empty name is
   passable.
-- Considered and rejected: the OCapN envelope as libyay's default.
-  Reason: Endo does not pass it today; it is the hook's option and a
-  later major.
+- Considered and rejected (third edition): `Symbol.for(name)` as
+  libyay's default. Reason: Kris, 2026-11-25; it interns every name of an
+  untrusted document in the realm's unbounded, never-collected registry,
+  and Endo is converging on the record. It remains a `decodeSymbol`
+  choice.
+- Considered and rejected: a symbol record made by a class, or with a
+  null prototype. Reason: Endo's tag records must inherit from
+  `Object.prototype` (`confirmTagRecord`), and libyay's `tagged()` already
+  makes that shape.
+- Considered and rejected: enumerable keys on the record. Reason: Endo's
+  tag records require both keys non-enumerable, and `Object.keys`, spread
+  and `JSON.stringify` then see an empty record, as with `tagged()`.
 - Considered and rejected: symbols in 3.0.0 before the push. Reason:
   § 5.
 - Considered and rejected: the `@@` rule, following Endo's
@@ -417,11 +557,8 @@ document valid today changes.
 
 ## Open questions
 
-1. **JavaScript reification.** Should libyay's `symbol(name)` return the
-   registered symbol `Symbol.for(name)` (recommended: `===` interning,
-   passable in Endo today, what smallcaps decodes `%name` to, with a
-   `decodeSymbol` hook for the OCapN envelope), or the envelope object from
-   the OCapN draft, which Endo does not yet pass?
+1. **JavaScript reification.** Settled by Kris, 2026-11-25: the symbol
+   record (§ 3). The number stays so that the parked jobs' references hold.
 2. **Version.** 3.1.0 after the 3.0.0 push (recommended, § 5), or fold
    symbols into 3.0.0 before it?
 3. **The empty symbol.** Accept `()` as `symbol("")` (recommended, one
@@ -441,3 +578,13 @@ document valid today changes.
 8. **CBOR tag 280's array forms.** Refuse `[NAME]`, `[null, NAME]` and
    `[PACKAGE, NAME]` on read (recommended: YAY symbols are interned by name
    and have no package), or read `[NAME]` as the symbol `NAME`?
+9. **The record's flags, if upstream differs.** endo-but-for-bots#1156 is a
+   design without an implementation, and this design takes the flags from
+   Endo's tagged record. If the implementation, when it lands, makes either
+   key enumerable or the prototype null, should libyay follow it in a
+   later release (recommended: yes, as a major if `isSymbol` would refuse
+   records it accepted before), or keep the tagged record's shape?
+10. **The writer and registered symbols.** Should the writer accept a
+    registered `Symbol.for(name)` as the symbol `name` beside the record
+    (recommended: Endo's current passables encode unchanged), or accept
+    only the record?
