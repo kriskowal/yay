@@ -69,6 +69,11 @@ property. The record is shallowly frozen, ready for a hardened environment to
 harden the payload and accept the result as pass data. `isTagged` recognizes
 this shape, including a value made by Endo's `makeTagged`.
 
+`tagged` refuses a tag that is not well-formed Unicode, and a payload that
+carries one anywhere: a string, a record key, or the tag or name a nested
+tagged value or symbol record holds in its non-enumerable
+`Symbol.toStringTag` ("Illegal surrogate"; see `isWellFormedString`).
+
 ```js
 import { parseYay, tagged } from 'libyay';
 
@@ -85,7 +90,8 @@ record on `Object.prototype` with exactly two non-enumerable properties:
 `Symbol.for("passStyle")` is `"symbol"`, and `Symbol.toStringTag` is the
 name. `isSymbol` recognizes exactly that shape. Symbols with equal names
 compare equal under Node's deep equality, while remaining distinct from
-strings and tagged values.
+strings and tagged values. A name with a lone surrogate is refused
+("Illegal surrogate").
 
 ```js
 import { parseYay, symbol } from 'libyay';
@@ -134,6 +140,10 @@ URI after the hook returns, drops any alleged interface
 (`$0.Alleged: Counter`), and refuses a promise (`&0`), which YAY does not
 write.
 
+Both directions refuse a string, key, tag or symbol name that is not
+well-formed Unicode, at any depth, with the readers' message ("Illegal
+surrogate"), and both keep negative zero, which they write as `-0`.
+
 ```js
 import { makeMarshal } from '@endo/marshal';
 import { ysonToCapData } from 'libyay';
@@ -148,11 +158,29 @@ fromCapData(
 // one slot, "ocapn://a.tcp"; both items are the remotable lookup returned
 ```
 
+### `isWellFormedString(value)`
+
+Whether `value` is a string of Unicode scalar values, with no unpaired
+UTF-16 surrogate: the check YAY makes at every string boundary (the parser,
+`symbol`, `tagged`, `reference` and the CapData bridge). It has the shape
+of Endo's `isWellFormedString` in `@endo/pass-style`: `false` for any
+non-string, even one that converts to a well-formed string, then
+`String.prototype.isWellFormed`, or without it a scan by code point.
+
+## Equality, and the comparable subset
+
+Negative zero is an expressible value, distinct from zero, and libyay
+keeps it: the parser reads `-0.0` as `-0`, and the CapData bridge carries
+it. It is outside YAY's comparable subset, where equality and ordering
+are defined for keys and sorting (GRAMMAR.md); libyay has no API that
+compares or sorts values, so it has nothing to refuse.
+
 ## Type Mapping
 
 | YAY Type | JavaScript Type |
 |----------|-----------------|
 | `null` | `null` |
+| `undefined` | `undefined`; an object member holding it is an own property |
 | big integer | `bigint` |
 | float64 | `number` |
 | boolean | `boolean` |
