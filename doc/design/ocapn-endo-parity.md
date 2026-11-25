@@ -1,6 +1,6 @@
 # Data model parity with OCapN and Endo
 
-Status: proposed, 2026-11-25, for the 3.0.0 release. Stacked on the
+Status: resolved, 2026-11-25, for the 3.0.0 release. Stacked on the
 symbols design ([symbols.md](symbols.md), third edition, `857a704`), which
 is stacked on the 3.0.0 release branch (`tower/pr-upstream-3-0-0` at
 `70f1f8e`). Extends [tagged-values.md](tagged-values.md),
@@ -124,7 +124,7 @@ a twelfth row:
 - **YSON** `"#undefined"`, as smallcaps writes it; the reader reads it back.
   A string `#undefined` is already escaped, `"!#undefined"`.
 - **JSON** `"#undefined"`, the smallcaps spelling, as `yay -t json` already
-  writes a tagged value, a reference and a symbol (question 2).
+  writes a tagged value, a reference and a symbol (resolved question 2).
 - **CBOR** simple value 23, `undefined` (RFC 8949 § 3.3), both ways:
   binyay's reader refuses it today ("no YAY equivalent").
 - **YAML and TOML** refuse it, as they refuse a tagged value.
@@ -215,7 +215,7 @@ from Endo with a lone surrogate is refused there (§ 3).
   [ocapn/ocapn#142](https://github.com/ocapn/ocapn/issues/142)) and
   tentatively exempts errors from Pass Invariant Equality. A YAY form now
   would freeze contents OCapN may still change; one later would be
-  additive (question 4).
+  additive (resolved question 4).
 
 **The claim** (for `README.md`, after the paragraph that lists the root's
 value types):
@@ -262,8 +262,8 @@ the writer refusals of § 2.4.
 
 ## 6. Plan
 
-Builder parts, parked behind the symbol parts they share files with, each
-on a branch stacked on the matching symbols branch, version 3.0.0:
+Builder parts are parked behind the symbol parts they share files with,
+each on a branch stacked on the matching symbols branch, version 3.0.0:
 
 1. `build-yay-parity-spec-corpus`: `GRAMMAR.md` (the keyword, the twelfth
    row, ordering), `SHON.md` (`-u`), `CHANGELOG.md`, the corpus of § 5.
@@ -302,22 +302,18 @@ JavaScript parity suite against `@endo/marshal`; `yay --check` on every new
 
 Ships in 3.0.0 with symbols, after the symbol parts. Undefined and CBOR
 bignums are additive; Scheme's null is a change in reader output, which
-3.0.0 as a major already permits.
+3.0.0 as a major permits.
 
-## Open questions
+## Resolved questions
 
-1. **Undefined's keyword.** `undefined` (recommended: the name both models
-   use, and JavaScript's), or a shorter or sigil form?
-2. **Undefined in JSON.** Write `"#undefined"` (recommended: the smallcaps
-   spelling, as `-t json` writes tagged values, references and symbols), or
-   follow `JSON.stringify`, which drops an undefined member and writes
-   `null` in an array?
-3. **Scheme's null.** A `yay-null` record (recommended, § 2.3), or keep
-   `'null` and make Scheme symbols records instead?
-4. **Errors.** Leave them out of 3.0.0 and out of the claim (recommended,
-   § 4), or design an error kind now (name, message, optional cause and
-   errors, as Endo passes them) ahead of OCapN's consensus?
-5. **CBOR bignums.** Tags 2 and 3 outside the native range (recommended),
-   or keep the refusal and except CBOR in the claim?
-6. **The claim's footnotes.** Carry the lone-surrogate and −0 notes in the
-   README (recommended), or in the CLI documentation only?
+Kris accepted every recommendation on 2026-11-25.
+
+1. **Undefined's keyword.** Use `undefined`.
+2. **Undefined in JSON.** Write `"#undefined"`.
+3. **Scheme's null.** Use a `yay-null` record; keep native Scheme symbols
+   for YAY symbols.
+4. **Errors.** Keep them out of 3.0.0 and out of the parity claim.
+5. **CBOR bignums.** Read and write tags 2 and 3 outside the native integer
+   range.
+6. **The claim's footnotes.** Put the lone-surrogate and −0 notes in the
+   README.
