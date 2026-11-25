@@ -2851,6 +2851,88 @@ function parseRootObject(tokens, i, ctx = {}) {
   return [obj, i];
 }
 
+// --- Well-formed strings ---
+
+/**
+ * Whether a value is a string of Unicode scalar values: no unpaired UTF-16
+ * surrogate. The shape of Endo's `isWellFormedString` (@endo/pass-style
+ * `string.js`): the `typeof` guard first, since `isWellFormed` applies
+ * ToString to its receiver and would pass a non-string that coerces to a
+ * well-formed string; without `String.prototype.isWellFormed`, the string
+ * iterator, which yields a code point in U+D800..U+DFFF only for an unpaired
+ * surrogate.
+ * @param {unknown} str
+ * @returns {str is string}
+ */
+function isWellFormedString(str) {
+  if (typeof str !== "string") return false;
+  if (typeof String.prototype.isWellFormed === "function") {
+    return str.isWellFormed();
+  }
+  for (const ch of str) {
+    const cp = /** @type {number} */ (ch.codePointAt(0));
+    if (cp >= 0xd800 && cp <= 0xdfff) return false;
+  }
+  return true;
+}
+
+/**
+ * Refuse a string that is not well formed, with the readers' message.
+ * @param {string} str
+ * @param {string} what - what the string is, for the message
+ */
+function checkWellFormed(str, what) {
+  if (!isWellFormedString(str)) {
+    throw new TypeError(`Illegal surrogate in ${what}: ${JSON.stringify(str)}`);
+  }
+}
+
+/**
+ * Refuse a value that carries a string that is not well formed anywhere in
+ * it: a string, a record key, or a name held in a non-enumerable property,
+ * as an Endo tagged value's tag and a symbol record's name are held in
+ * `Symbol.toStringTag`. Every own property is walked, by descriptor, so no
+ * getter runs; bytes are not walked. A value seen before is not walked
+ * again, so a cycle ends.
+ * @param {unknown} value
+ * @param {string} path
+ * @param {WeakSet<object>} seen
+ */
+function checkWellFormedDeep(value, path = "$", seen = new WeakSet()) {
+  if (typeof value === "string") {
+    checkWellFormed(value, `the string at ${path}`);
+    return;
+  }
+  if (value === null || typeof value !== "object") return;
+  if (seen.has(value)) return;
+  seen.add(value);
+  if (ArrayBuffer.isView(value) || value instanceof ArrayBuffer) return;
+  for (const key of Reflect.ownKeys(value)) {
+    const descriptor = /** @type {PropertyDescriptor} */ (
+      Object.getOwnPropertyDescriptor(value, key)
+    );
+    if (typeof key === "string") {
+      checkWellFormed(key, `a key at ${path}`);
+    }
+    if (!("value" in descriptor)) continue;
+    if (key === Symbol.toStringTag) {
+      if (typeof descriptor.value === "string") {
+        checkWellFormed(descriptor.value, `the name or tag at ${path}`);
+      }
+      continue;
+    }
+    if (typeof key === "symbol") continue;
+    if (Array.isArray(value) && key === "length") continue;
+    checkWellFormedDeep(
+      descriptor.value,
+      Array.isArray(value)
+        ? `${path}[${key}]`
+        : `${path}[${JSON.stringify(key)}]`,
+      seen,
+    );
+  }
+}
+
 // --- Tagged values ---
 
 const PASS_STYLE = Symbol.for("passStyle");
@@ -2865,6 +2947,7 @@ function symbol(name) {
   if (typeof name !== "string") {
     throw new TypeError("A symbol's name must be a string");
   }
+  checkWellFormed(name, "a symbol's name");
   return Object.freeze(
     Object.create(Object.prototype, {
       [PASS_STYLE]: { value: "symbol" },
@@ -2914,6 +2997,8 @@ function tagged(tag, payload) {
   if (typeof tag !== "string") {
     throw new TypeError("A tag must be a string");
   }
+  checkWellFormed(tag, "a tag");
+  checkWellFormedDeep(payload, "payload");
   return Object.freeze(
     Object.create(Object.prototype, {
       [PASS_STYLE]: { value: "tagged" },
@@ -3339,6 +3424,7 @@ class Reference {
  * @param {string} uri
  */
 function checkReferenceText(uri) {
+  checkWellFormed(uri, "a reference");
   const text = "<" + uri + ">";
   let n = -1;
   let why = "it needs a scheme and a colon";
@@ -3596,7 +3682,9 @@ function ysonToCapData(yson, options = {}) {
   /** @type {unknown[]} */
   const slots = [];
   const index = new Map();
-  const body = mapDollars(JSON.parse(yson), (s, path) => {
+  const parsed = JSON.parse(yson);
+  checkWellFormedDeep(parsed);
+  const body = mapDollars(parsed, (s, path) => {
     const uri = s.slice(1);
     if (!isReferenceStart(`<${uri}`)) {
       throw new Error(
@@ -3652,6 +3740,8 @@ function capDataToYson({ body, slots }, options = {}) {
     throw new Error("Expected a smallcaps body, beginning with #");
   }
   const value = JSON.parse(body.slice(1));
+  // A string, key, tag or symbol name with a lone surrogate has no YAY form
+  checkWellFormedDeep(value);
   const check = (v) => {
     if (typeof v === "string" && v.startsWith("&")) {
       throw new Error(`A promise has no YAY form: ${JSON.stringify(v)}`);
@@ -3689,6 +3779,7 @@ function capDataToYson({ body, slots }, options = {}) {
 
 export {
   parseYay,
+  isWellFormedString,
   symbol,
   isSymbol,
   tagged,
