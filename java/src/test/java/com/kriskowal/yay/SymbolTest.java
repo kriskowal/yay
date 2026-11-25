@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
@@ -83,6 +84,14 @@ class SymbolTest {
     assertNotEquals(parsed, Yay.parse("1 (list)"));
     assertNotEquals(Yay.parse("1 (list)"), parsed);
     assertThrows(NullPointerException.class, () -> new Symbol(null));
+  }
+
+  @Test
+  void testColonInRootTagLineComment() {
+    assertEquals(new Symbol("a"), Yay.parse("(a)  # note: here"));
+    assertEquals(
+        new Tagged("a", Map.of("key", "value")),
+        Yay.parse("(a)  # note: here\nkey: 'value'"));
   }
 
   @Test

@@ -368,7 +368,8 @@ public class Yay {
 
       // A tagged root block, or a symbol when the tags have no block below
       if (t.type == TokenType.TEXT && t.text.startsWith("(")) {
-        if (findColonOutsideQuotes(t.text) > 0) {
+        String tagLine = stripInlineComment(t.text, t.lineNum, t.col);
+        if (findColonOutsideQuotes(tagLine) > 0) {
           throw new YayException("A key is a string", filename, t.lineNum + 1, t.col + 1);
         }
         String[] rest = new String[1];
