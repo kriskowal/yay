@@ -38,6 +38,28 @@ fn symbol_led_block_array_preserves_string_values() {
 }
 
 #[test]
+fn scalars_after_a_symbol_in_a_nested_array_keep_their_types() {
+    let expected = Value::Array(vec![Value::Array(vec![
+        Value::Symbol("d".into()),
+        Value::Bool(true),
+        Value::Null,
+        Value::Integer(42.into()),
+        Value::String("e".into()),
+    ])]);
+    let source = "- - (d)\n  - true\n  - null\n  - 42\n  - \"e\"\n";
+    assert_eq!(parse(source).unwrap(), expected, "parsing {source:?}");
+    let written = encode(&expected, Format::Yay);
+    assert_eq!(parse(&written).unwrap(), expected, "encoded as {written:?}");
+}
+
+#[test]
+fn a_bare_word_after_a_symbol_is_not_a_string() {
+    for source in ["- - (d)\n  - e\n", "- - (d)\n  - true\n  - e\n"] {
+        assert!(parse(source).is_err(), "{source:?} parsed");
+    }
+}
+
+#[test]
 fn shon_s_makes_a_symbol() {
     let args = ["-S".to_string(), "list".to_string()];
     assert_eq!(

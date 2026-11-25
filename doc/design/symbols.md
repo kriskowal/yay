@@ -440,7 +440,7 @@ Valid:
 | `symbol-item-last-line` | `- 1` then `- (rgb)` | `[1, symbol("rgb")]` (was nay `tagged-prefix-at-end-of-document`) |
 | `symbol-item-property-sibling-item` | `- a: (t)` then `- 1` | `[{a: symbol("t")}, 1]` (was nay) |
 | `symbol-item-property-sibling-property` | `- a: (t)` then `  b: 1` | `[{a: symbol("t"), b: 1}]` (was nay) |
-| `symbol-nested-item-sibling` | `- - (d)` then `  - e` | `[[symbol("d"), "e"]]` (was nay `tagged-prefix-nested-bullet-sibling`) |
+| `symbol-nested-item-sibling` | `- - (d)` then `  - 'e'` | `[[symbol("d"), "e"]]` (was nay `tagged-prefix-nested-bullet-sibling`) |
 | `symbol-inline-array` | `[(a), (b) (t), 1]` | `[symbol("a"), tagged("t", symbol("b")), 1]` |
 | `symbol-inline-object` | `{kind: (add), n: 2}` | `{kind: symbol("add"), n: 2}` |
 | `symbol-empty` | `()` | `symbol("")` |

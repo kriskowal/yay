@@ -2048,20 +2048,7 @@ fn parse_inline_nested_list(
 
         let val_str = t.text.strip_prefix("- ").unwrap_or(&t.text).trim();
         // Use parse_nested_inline_bullet to handle nested "- - value" patterns
-        let value = match parse_nested_inline_bullet(val_str, ctx, t.line_num, t.col + 2) {
-            Ok(value) => value,
-            Err(_)
-                if !group.is_empty()
-                    && matches!(group.first(), Some(Value::Symbol(_)))
-                    && !val_str.is_empty()
-                    && val_str
-                        .chars()
-                        .all(|c| c.is_alphanumeric() || c == '_' || c == '-') =>
-            {
-                Value::String(val_str.to_string())
-            }
-            Err(error) => return Err(error),
-        };
+        let value = parse_nested_inline_bullet(val_str, ctx, t.line_num, t.col + 2)?;
         group.push(value);
         i += 1;
     }
@@ -2078,18 +2065,7 @@ fn parse_inline_nested_list(
             break;
         }
 
-        let (sub_val, next_i) = if matches!(group.first(), Some(Value::Symbol(_)))
-            && tokens[i].typ == TokenType::Text
-            && !tokens[i].text.is_empty()
-            && tokens[i]
-                .text
-                .chars()
-                .all(|c| c.is_alphanumeric() || c == '_' || c == '-')
-        {
-            (Value::String(tokens[i].text.clone()), i + 1)
-        } else {
-            parse_value(tokens, i, ctx)?
-        };
+        let (sub_val, next_i) = parse_value(tokens, i, ctx)?;
         group.push(sub_val);
         i = next_i;
         i = skip_stops(tokens, i);
