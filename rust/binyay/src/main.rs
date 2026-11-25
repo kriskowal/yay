@@ -998,7 +998,7 @@ fn write_markdown(
     };
     match target {
         Some(path) => {
-            if let Err(e) = fs::write(&path, output) {
+            if let Err(e) = write_file(Path::new(&path), output.as_bytes()) {
                 eprintln!("Error writing {}: {}", path, e);
                 return 1;
             }
@@ -1010,6 +1010,51 @@ fn write_markdown(
     0
 }
 
+/// Write a whole file so that it is either the old file or the new one, never
+/// a mix: write a temporary file beside it, then rename it over the target.
+/// This makes `-w` safe for rewriting a file in place, as `gofmt -w` does.
+/// A symbolic link is followed, so the file it names is replaced and the link
+/// stays, and an existing file keeps its permissions.
+fn write_file(path: &Path, contents: &[u8]) -> io::Result<()> {
+    let target = match fs::canonicalize(path) {
+        Ok(real) => real,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => path.to_path_buf(),
+        Err(e) => return Err(e),
+    };
+    // A device or a pipe (`-o /dev/stdout`) cannot be replaced: write to it.
+    if let Ok(meta) = fs::metadata(&target) {
+        if !meta.is_file() {
+            return fs::write(&target, contents);
+        }
+    }
+    let dir = match target.parent() {
+        Some(d) if !d.as_os_str().is_empty() => d.to_path_buf(),
+        _ => Path::new(".").to_path_buf(),
+    };
+    let name = target
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_default();
+    let temp = dir.join(format!(".{}.yay-{}.tmp", name, process::id()));
+    let result = (|| {
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temp)?;
+        file.write_all(contents)?;
+        if let Ok(meta) = fs::metadata(&target) {
+            file.set_permissions(meta.permissions())?;
+        }
+        file.sync_all()?;
+        drop(file);
+        fs::rename(&temp, &target)
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(&temp);
+    }
+    result
+}
+
 fn write_text_output(
     output: &str,
     output_file: Option<&str>,
@@ -1018,7 +1063,7 @@ fn write_text_output(
     format: Format,
 ) {
     if let Some(path) = output_file {
-        if let Err(e) = fs::write(path, output) {
+        if let Err(e) = write_file(Path::new(path), output.as_bytes()) {
             eprintln!("Error writing {}: {}", path, e);
             process::exit(1);
         }
@@ -1026,7 +1071,7 @@ fn write_text_output(
         if let Some(input_path) = input_file {
             let ext = format_extension(format);
             let output_path = Path::new(input_path).with_extension(ext);
-            if let Err(e) = fs::write(&output_path, output) {
+            if let Err(e) = write_file(&output_path, output.as_bytes()) {
                 eprintln!("Error writing {}: {}", output_path.display(), e);
                 process::exit(1);
             }
@@ -1051,7 +1096,7 @@ fn write_binary_output(
     format: Format,
 ) {
     if let Some(path) = output_file {
-        if let Err(e) = fs::write(path, output) {
+        if let Err(e) = write_file(Path::new(path), output) {
             eprintln!("Error writing {}: {}", path, e);
             process::exit(1);
         }
@@ -1059,7 +1104,7 @@ fn write_binary_output(
         if let Some(input_path) = input_file {
             let ext = format_extension(format);
             let output_path = Path::new(input_path).with_extension(ext);
-            if let Err(e) = fs::write(&output_path, output) {
+            if let Err(e) = write_file(&output_path, output) {
                 eprintln!("Error writing {}: {}", output_path.display(), e);
                 process::exit(1);
             }

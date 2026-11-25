@@ -353,6 +353,35 @@ This is a formatting check, like `gofmt -l`, not canonicalization: two
 documents with the same value can both pass and still differ, in key order,
 quoting or comments.
 
+## Formatting in Place
+
+`-w` writes the output beside the input, with the output format's extension.
+For a `.yay` file and the default `-t yay`, that is the input file itself, so
+`yay -w` rewrites a file in place, as `gofmt -w` does:
+
+```bash
+yay -w config.yay              # Read lenient MEH, write canonical YAY back
+yay -f yay -w config.yay       # The same, but only if it is already strict YAY
+yay -w configs/                # Every .yay file in configs/
+```
+
+The rewrite is atomic. binyay writes the new text to a temporary file in the
+same directory and renames it over the old one, so a reader sees the old file
+or the new one, never a mix. A file that fails to parse is left untouched, and
+the command exits 1. The new file keeps the old one's permissions, and a
+symbolic link is followed: the file it names is replaced and the link stays.
+`-w` needs a file or a directory; it refuses stdin.
+
+MEH reads almost anything, and what it cannot read as a value it reads as a
+string: `a: {` becomes `a: "{"`. To see what `-w` would change before it
+changes anything, check first. `--check -t yay` writes nothing and names the
+first line that differs in each file, on stderr, so with stdout discarded it
+lists the files that `-w` would rewrite, as `gofmt -l` does:
+
+```bash
+yay --check -f meh -t yay configs/ >/dev/null
+```
+
 ## Formatting Behavior
 
 The YAY formatter (default output) applies several transformations.

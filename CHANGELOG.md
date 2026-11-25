@@ -25,6 +25,13 @@ in C and a record `tagged` in Scheme, and `yay -t js`, `-t go`, `-t python`,
 the same shared cases and refuse the same malformed tags. The Rust and Python
 ports also write tags; only Rust has a SHON reader and a YSON codec.
 
+**`yay -w` rewrites a file atomically.** `-w` (and `-o`) write a temporary
+file beside the target and rename it into place, so `yay -w file.yay`, which
+reformats a file in place as `gofmt -w` does, never leaves a half-written
+file. The file keeps its permissions, and a symbolic link is followed and
+kept. `yay --check -f meh -t yay dir/ >/dev/null` lists the files `-w` would
+change.
+
 **Breaking: JavaScript tagged values match Endo's `makeTagged`.** A tagged
 value is no longer an instance of the exported `Tagged` class, and that class
 is no longer exported. Its direct prototype is `Object.prototype`; its tag is
