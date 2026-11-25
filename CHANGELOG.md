@@ -2,6 +2,30 @@
 
 ## binyay 3.0.0
 
+**YAY gains undefined as its twelfth kind of value.** The keyword `undefined`
+stands wherever `null` may stand, but is equal only to itself and sorts last,
+after symbols. An object member whose value is undefined remains present, and
+`undefined: 1` continues to use the string key `"undefined"`. JavaScript uses
+`undefined`; Rust `Value::Undefined`; Python the `UNDEFINED` singleton; Go
+`yay.Undefined{}`; C `YAY_UNDEFINED`; Java `Undefined.INSTANCE`; and Scheme
+`yay-undefined`. YSON and JSON use the smallcaps spelling `"#undefined"`, CBOR
+uses simple value 23, SHON gains `-u`, and YAML and TOML refuse it.
+
+**CBOR carries every YAY integer.** Integers beyond CBOR's native range use
+the standard positive and negative bignum tags 2 and 3 over a byte string.
+Values in the native range keep their preferred native encoding; bignums with
+leading zero bytes are accepted when read.
+
+**Breaking: Scheme null is distinct from a symbol.** The Scheme reader now
+returns the record value `yay-null`, recognized by `yay-null?`, for YAY
+`null`. Native Scheme symbols remain the representation of YAY symbols, so
+`null` and `(null)` no longer collide.
+
+**Writers refuse text YAY cannot represent.** A writer rejects a string, key,
+tag or symbol name containing a lone UTF-16 surrogate or invalid UTF-8 with
+`Illegal surrogate`, instead of emitting text outside YAY's Unicode-scalar
+string model.
+
 **YAY reaches data-model parity with OCapN and Endo.** YAY gains its eleventh
 kind of value, a symbol: a name distinguished from a string by type and
 compared by content. A symbol reuses the tag syntax when the tag annotates

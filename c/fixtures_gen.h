@@ -294,6 +294,22 @@ static yay_value_t *make_expected_bytearray_inline_named(void) {
     return YAY_OBJECT("data", yay_bytes_from_hex("b0b5c0ffeefacade"));
 }
 
+static yay_value_t *make_expected_cbor_bignum_2_200(void) {
+    return yay_int_from_str("1606938044258990275541962092341162602522202993782792835301376", false);
+}
+
+static yay_value_t *make_expected_cbor_bignum_2_64(void) {
+    return yay_int_from_str("18446744073709551616", false);
+}
+
+static yay_value_t *make_expected_cbor_bignum_negative_2_200(void) {
+    return yay_int_from_str("1606938044258990275541962092341162602522202993782792835301377", true);
+}
+
+static yay_value_t *make_expected_cbor_bignum_negative_2_64(void) {
+    return yay_int_from_str("18446744073709551617", true);
+}
+
 static yay_value_t *make_expected_inline_non_ascii_strings(void) {
     return YAY_OBJECT(
     "list", YAY_ARRAY(yay_string("é"), yay_string("x")),
@@ -1093,6 +1109,10 @@ static yay_value_t *make_expected_symbol_item(void) {
     return YAY_ARRAY(yay_symbol("a"), yay_tagged("t", yay_symbol("b")));
 }
 
+static yay_value_t *make_expected_symbol_named_keyword(void) {
+    return YAY_ARRAY(yay_symbol("null"), yay_symbol("undefined"), yay_symbol("true"), yay_symbol("nan"));
+}
+
 static yay_value_t *make_expected_symbol_nested_item_sibling(void) {
     return YAY_ARRAY(YAY_ARRAY(yay_symbol("d"), yay_string("e")));
 }
@@ -1365,6 +1385,30 @@ static yay_value_t *make_expected_tagged_tag_text(void) {
 );
 }
 
+static yay_value_t *make_expected_undefined_as_key(void) {
+    return YAY_OBJECT("undefined", yay_int(1));
+}
+
+static yay_value_t *make_expected_undefined_inline(void) {
+    return YAY_ARRAY(yay_undefined(), YAY_OBJECT("a", yay_undefined()));
+}
+
+static yay_value_t *make_expected_undefined_item(void) {
+    return YAY_ARRAY(yay_undefined(), yay_null());
+}
+
+static yay_value_t *make_expected_undefined_property(void) {
+    return YAY_OBJECT("a", yay_undefined());
+}
+
+static yay_value_t *make_expected_undefined_root(void) {
+    return yay_undefined();
+}
+
+static yay_value_t *make_expected_undefined_tagged(void) {
+    return yay_tagged("t", yay_undefined());
+}
+
 static yay_value_t *make_expected_whitespace_leading_lines(void) {
     return yay_int(10);
 }
@@ -1412,6 +1456,10 @@ static test_fixture_t test_fixtures[] = {
     {"bytearray_inline_empty", "<>\n", make_expected_bytearray_inline_empty},
     {"bytearray_inline_even", "<b0b5c0ffeefacade>\n", make_expected_bytearray_inline_even},
     {"bytearray_inline_named", "data: <b0b5c0ffeefacade>\n", make_expected_bytearray_inline_named},
+    {"cbor_bignum_2_200", "1606938044258990275541962092341162602522202993782792835301376\n", make_expected_cbor_bignum_2_200},
+    {"cbor_bignum_2_64", "18446744073709551616\n", make_expected_cbor_bignum_2_64},
+    {"cbor_bignum_negative_2_200", "-1606938044258990275541962092341162602522202993782792835301377\n", make_expected_cbor_bignum_negative_2_200},
+    {"cbor_bignum_negative_2_64", "-18446744073709551617\n", make_expected_cbor_bignum_negative_2_64},
     {"inline_non_ascii_strings", "list: [\"é\", \"x\"]\nobject: {a: \"😀\", b: 1}\n", make_expected_inline_non_ascii_strings},
     {"integer_big_basic", "42\n", make_expected_integer_big_basic},
     {"integer_big_negative", "-42\n", make_expected_integer_big_negative},
@@ -1553,6 +1601,7 @@ static test_fixture_t test_fixtures[] = {
     {"symbol_item_property_sibling_item", "- a: (t)\n- 1\n", make_expected_symbol_item_property_sibling_item},
     {"symbol_item_property_sibling_property", "- a: (t)\n  b: 1\n", make_expected_symbol_item_property_sibling_property},
     {"symbol_item", "- (a)\n- (b) (t)\n", make_expected_symbol_item},
+    {"symbol_named_keyword", "[(null), (undefined), (true), (nan)]\n", make_expected_symbol_named_keyword},
     {"symbol_nested_item_sibling", "- - (d)\n  - e\n", make_expected_symbol_nested_item_sibling},
     {"symbol_property_sibling_property", "a: (rgb)\nb: 1\n", make_expected_symbol_property_sibling_property},
     {"symbol_property", "type: (list)\n", make_expected_symbol_property},
@@ -1595,11 +1644,17 @@ static test_fixture_t test_fixtures[] = {
     {"tagged_tag_escapes", "a: 1 (a\\)b)\nb: 2 (back\\\\slash)\nc: 3 (tab\\there)\nd: 4 (\\u{1F600})\ne: 5 (a\\/b)\nf: 6 (\\n)\n", make_expected_tagged_tag_escapes},
     {"tagged_tag_quotes_are_text", "a: 1 ('a')\nb: 2 (\"\")\n", make_expected_tagged_tag_quotes_are_text},
     {"tagged_tag_text", "a: 1 (com.example.sku)\nb: 2 (match:any)\nc: 3 (image/png)\nd: 4 (my tag)\ne: 5 (a#b)\nf: 6 (a  # b)\ng: 7 (it's)\nh: 8 (a(b)\ni: 9 (\"q\")\nj: 10 (a, b] })\n", make_expected_tagged_tag_text},
+    {"undefined_as_key", "undefined: 1\n", make_expected_undefined_as_key},
+    {"undefined_inline", "[undefined, {a: undefined}]\n", make_expected_undefined_inline},
+    {"undefined_item", "- undefined\n- null\n", make_expected_undefined_item},
+    {"undefined_property", "a: undefined\n", make_expected_undefined_property},
+    {"undefined_root", "undefined\n", make_expected_undefined_root},
+    {"undefined_tagged", "undefined (t)\n", make_expected_undefined_tagged},
     {"whitespace_leading_lines", "\n\n# Commentary here\n\n10\n\n\n# Comments there\n\n", make_expected_whitespace_leading_lines},
     {NULL, NULL, NULL}
 };
 
-#define TEST_FIXTURE_COUNT 226
+#define TEST_FIXTURE_COUNT 237
 
 static error_fixture_t error_fixtures[] = {
     {"array_as_key", "array-as-key.nay", "[1]: 2\n", 7, "Unexpected character \":\" at 1:4 of <array-as-key.nay>"},
@@ -1770,6 +1825,9 @@ static error_fixture_t error_fixtures[] = {
     {"tagged_unclosed_paren", "tagged-unclosed-paren.nay", "a: 1 (t\n", 8, "Unterminated string at 1:6 of <tagged-unclosed-paren.nay>"},
     {"tagged_unescaped_close_paren", "tagged-unescaped-close-paren.nay", "a: 3 (a)b)\n", 11, "Unexpected character \"b\" at 1:9 of <tagged-unescaped-close-paren.nay>"},
     {"tagged_unknown_escape", "tagged-unknown-escape.nay", "a: 1 (a\\(b)\n", 12, "Bad escaped character at 1:9 of <tagged-unknown-escape.nay>"},
+    {"undefined_capital", "undefined-capital.nay", "Undefined\n", 10, "Unexpected character \"U\" at 1:1 of <undefined-capital.nay>"},
+    {"undefined_glued", "undefined-glued.nay", "undefinedx\n", 11, "Unexpected character \"x\" at 1:10 of <undefined-glued.nay>"},
+    {"undefined_negative", "undefined-negative.nay", "-undefined\n", 11, "Expected space after \"-\" at 1:2 of <undefined-negative.nay>"},
     {"unicode_invalid_bom", "unicode-invalid-bom.nay", "\357\273\277x\n", 5, "Illegal BOM at 1:1 of <unicode-invalid-bom.nay>"},
     {"unicode_invalid_c0_bel", "unicode-invalid-c0-bel.nay", "\007\n", 2, "Forbidden code point U+0007 at 1:1 of <unicode-invalid-c0-bel.nay>"},
     {"unicode_invalid_c0_bs", "unicode-invalid-c0-bs.nay", "\010\n", 2, "Forbidden code point U+0008 at 1:1 of <unicode-invalid-c0-bs.nay>"},
@@ -1798,6 +1856,6 @@ static error_fixture_t error_fixtures[] = {
     {NULL, NULL, NULL, 0, NULL}
 };
 
-#define ERROR_FIXTURE_COUNT 193
+#define ERROR_FIXTURE_COUNT 196
 
 #endif /* FIXTURES_GEN_H */

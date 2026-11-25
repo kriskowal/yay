@@ -81,6 +81,10 @@ public class FixturesGen {
         FIXTURES.put("bytearray-inline-empty", new byte[0]);
         FIXTURES.put("bytearray-inline-even", bytes(    0xb0, 0xb5, 0xc0, 0xff, 0xee, 0xfa, 0xca, 0xde));
         FIXTURES.put("bytearray-inline-named", map("data", bytes(0xb0, 0xb5, 0xc0, 0xff, 0xee, 0xfa, 0xca, 0xde)));
+        FIXTURES.put("cbor-bignum-2-200", new BigInteger("1606938044258990275541962092341162602522202993782792835301376"));
+        FIXTURES.put("cbor-bignum-2-64", new BigInteger("18446744073709551616"));
+        FIXTURES.put("cbor-bignum-negative-2-200", new BigInteger("-1606938044258990275541962092341162602522202993782792835301377"));
+        FIXTURES.put("cbor-bignum-negative-2-64", new BigInteger("-18446744073709551617"));
         FIXTURES.put("inline-non-ascii-strings", map("list", list("é", "x"), "object", map("a", "😀", "b", bi(1))));
         FIXTURES.put("integer-big-basic", bi(42));
         FIXTURES.put("integer-big-negative", bi(-42));
@@ -222,6 +226,7 @@ public class FixturesGen {
         FIXTURES.put("symbol-item-property-sibling-item", list(map("a", new Symbol("t")), bi(1)));
         FIXTURES.put("symbol-item-property-sibling-property", list(map("a", new Symbol("t"), "b", bi(1))));
         FIXTURES.put("symbol-item", list(new Symbol("a"), new Tagged("t", new Symbol("b"))));
+        FIXTURES.put("symbol-named-keyword", list(new Symbol("null"), new Symbol("undefined"), new Symbol("true"), new Symbol("nan")));
         FIXTURES.put("symbol-nested-item-sibling", list(list(new Symbol("d"), "e")));
         FIXTURES.put("symbol-property-sibling-property", map("a", new Symbol("rgb"), "b", bi(1)));
         FIXTURES.put("symbol-property", map("type", new Symbol("list")));
@@ -264,6 +269,12 @@ public class FixturesGen {
         FIXTURES.put("tagged-tag-escapes", map("a", new Tagged("a)b", bi(1)), "b", new Tagged("back\\slash", bi(2)), "c", new Tagged("tab\there", bi(3)), "d", new Tagged("😀", bi(4)), "e", new Tagged("a/b", bi(5)), "f", new Tagged("\n", bi(6))));
         FIXTURES.put("tagged-tag-quotes-are-text", map("a", new Tagged("'a'", bi(1)), "b", new Tagged("\"\"", bi(2))));
         FIXTURES.put("tagged-tag-text", map("a", new Tagged("com.example.sku", bi(1)), "b", new Tagged("match:any", bi(2)), "c", new Tagged("image/png", bi(3)), "d", new Tagged("my tag", bi(4)), "e", new Tagged("a#b", bi(5)), "f", new Tagged("a  # b", bi(6)), "g", new Tagged("it's", bi(7)), "h", new Tagged("a(b", bi(8)), "i", new Tagged("\"q\"", bi(9)), "j", new Tagged("a, b] }", bi(10))));
+        FIXTURES.put("undefined-as-key", map("undefined", bi(1)));
+        FIXTURES.put("undefined-inline", list(Undefined.INSTANCE, map("a", Undefined.INSTANCE)));
+        FIXTURES.put("undefined-item", Arrays.asList(Undefined.INSTANCE, null));
+        FIXTURES.put("undefined-property", map("a", Undefined.INSTANCE));
+        FIXTURES.put("undefined-root", Undefined.INSTANCE);
+        FIXTURES.put("undefined-tagged", new Tagged("t", Undefined.INSTANCE));
         FIXTURES.put("whitespace-leading-lines", bi(10));
     }
 }

@@ -6,8 +6,8 @@ interpolate naturally, and the syntax avoids characters that shells treat
 specially.
 
 SHON for YAY extends the [original SHON](https://kriskowal.com/shon) to cover
-all eleven YAY value types: null, boolean, integer, float, string, bytes,
-array, object, tagged, reference, and symbol.
+all twelve YAY value types: undefined, null, boolean, integer, float, string,
+bytes, array, object, tagged, reference, and symbol.
 
 SHON is activated by positional arguments `[`, `-x`, `-b`, `-s`, or `-S` in
 the CLI.
@@ -16,10 +16,11 @@ Other root scalars are not expressible as SHON; use a file or stdin for those.
 
 ## Scalars
 
-### Null and Booleans
+### Undefined, Null and Booleans
 
 | YAY value | SHON |
 |-----------|------|
+| `undefined` | `-u` |
 | `null`    | `-n` |
 | `true`    | `-t` |
 | `false`   | `-f` |
@@ -201,6 +202,7 @@ All reserved flags are single characters:
 
 | Flag | Value              |
 |------|--------------------|
+| `-u` | undefined          |
 | `-n` | null               |
 | `-t` | true               |
 | `-f` | false              |

@@ -110,6 +110,7 @@ No content may follow the root value (after skipping trailing blank lines).
 
 ```
 value⟨n⟩ = null
+         | undefined
          | boolean
          | integer
          | float
@@ -137,6 +138,19 @@ the value of a property or as the root document.
 ```
 null = "null" ;
 ```
+
+## Undefined
+
+The keyword `undefined` denotes absence, distinct from null.
+
+```
+undefined = "undefined" ;
+```
+
+Wherever `null` may stand as a value, `undefined` may stand too: at the root,
+as a property value, as an array item, inside an inline container and as a
+tagged value's payload. As a key, `undefined: 1` has the string key
+`"undefined"`, just as `null: 1` has the string key `"null"`.
 
 ## Booleans
 
@@ -595,6 +609,7 @@ Inline values are the subset of values permitted inside `[...]` and `{...}`:
 inline-value = inline-atom suffix ;
 
 inline-atom  = null
+             | undefined
              | boolean
              | inline-integer
              | inline-float
@@ -747,7 +762,7 @@ reference's angle brackets.
 
 ## Data Model
 
-YAY defines eleven value types:
+YAY defines twelve value types:
 
 | Type | Description |
 |------|-------------|
@@ -762,13 +777,16 @@ YAY defines eleven value types:
 | Tagged | A tag (a string) and one payload (any value) |
 | Reference | A URI or IRI, held as written; designates, never dereferenced |
 | Symbol | A name (a string); distinguished from a string by type, compared by content |
+| Undefined | The `undefined` keyword: absence, distinct from null |
 
 A reference is never equal to a string, nor to bytes: two references are
 equal when their text is, code point for code point, with no URI
 normalization. Two symbols are equal when their names are, code point for code
 point; a symbol is never equal to a string, a tag or a value of another kind.
+Undefined is equal only to itself: never to null, the string `"undefined"` or
+the symbol `(undefined)`.
 Where a port orders values, references come after tagged values, by text, and
-symbols come after references, by name.
+symbols come after references, by name. Undefined comes last, after symbols.
 
 Object keys are always strings.
 Object key order is not significant; implementations may enumerate keys in

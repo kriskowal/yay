@@ -58,6 +58,7 @@ func main() {
 		expr = strings.ReplaceAll(expr, "yay.Tagged{", "Tagged{")
 		expr = strings.ReplaceAll(expr, "yay.MustReference(", "MustReference(")
 		expr = strings.ReplaceAll(expr, "yay.Symbol{", "Symbol{")
+		expr = strings.ReplaceAll(expr, "yay.Undefined{}", "Undefined{}")
 		fixtures = append(fixtures, fixture{
 			name: baseName,
 			expr: expr,
@@ -82,6 +83,14 @@ import (
 
 // Helper functions for fixture expressions
 func NewInt(x int64) *big.Int { return big.NewInt(x) }
+
+func BigInt(decimal string) *big.Int {
+	n, ok := new(big.Int).SetString(decimal, 10)
+	if !ok {
+		panic("invalid fixture integer: " + decimal)
+	}
+	return n
+}
 
 func List(items ...any) []any { return items }
 
