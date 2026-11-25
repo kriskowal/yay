@@ -66,6 +66,17 @@ static void test_parse(void) {
     check(v && yay_equal(v, want), "a symbol takes a tag suffix");
     yay_free(v);
     yay_free(want);
+
+    const char *refused[] = {
+        "- - (d)\n  - e f\n",
+        "- - (d)\n  - e!\n",
+    };
+    for (size_t i = 0; i < sizeof(refused) / sizeof(refused[0]); i++) {
+        yay_result_t result = yay_parse(refused[i], 0, NULL);
+        check(result.error != NULL,
+              "bare text beside a nested symbol is refused");
+        yay_result_free(&result);
+    }
 }
 
 int test_symbols(void) {

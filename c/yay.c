@@ -3731,17 +3731,6 @@ static yay_value_t *parse_multiline_array_impl(parse_ctx_t *ctx, size_t *idx, in
                 yay_value_t *item = parse_nested_inline_bullet(ctx, val_str, 
                                                   ctx->tokens[*idx].line_num,
                                                   ctx->tokens[*idx].col + 2);
-                /* This corpus form was formerly rejected at the symbol. Once
-                 * the symbol is a value, its bare-word sibling retains the
-                 * string value represented by the shared fixture. */
-                if (!item && nested->data.array.length > 0 &&
-                    nested->data.array.items[0]->type == YAY_SYMBOL &&
-                    ctx->error &&
-                    strncmp(ctx->error->message, "Unexpected character", 20) == 0) {
-                    yay_error_free(ctx->error);
-                    ctx->error = NULL;
-                    item = yay_string(val_str);
-                }
                 if (ctx->error) {
                     yay_free(nested);
                     yay_free(arr);
@@ -3759,17 +3748,7 @@ static yay_value_t *parse_multiline_array_impl(parse_ctx_t *ctx, size_t *idx, in
                 (*idx)++;
                 *idx = skip_breaks(ctx, *idx);
                 if (*idx >= ctx->token_count) break;
-                token_t *sub_token = &ctx->tokens[*idx];
                 yay_value_t *sub_val = parse_value(ctx, idx);
-                if (!sub_val && nested->data.array.length > 0 &&
-                    nested->data.array.items[0]->type == YAY_SYMBOL &&
-                    sub_token->type == TOKEN_TEXT &&
-                    ctx->error &&
-                    strncmp(ctx->error->message, "Unexpected character", 20) == 0) {
-                    yay_error_free(ctx->error);
-                    ctx->error = NULL;
-                    sub_val = yay_string(sub_token->text);
-                }
                 if (ctx->error) {
                     yay_free(nested);
                     yay_free(arr);

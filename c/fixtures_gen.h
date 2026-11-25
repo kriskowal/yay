@@ -1553,7 +1553,7 @@ static test_fixture_t test_fixtures[] = {
     {"symbol_item_property_sibling_item", "- a: (t)\n- 1\n", make_expected_symbol_item_property_sibling_item},
     {"symbol_item_property_sibling_property", "- a: (t)\n  b: 1\n", make_expected_symbol_item_property_sibling_property},
     {"symbol_item", "- (a)\n- (b) (t)\n", make_expected_symbol_item},
-    {"symbol_nested_item_sibling", "- - (d)\n  - e\n", make_expected_symbol_nested_item_sibling},
+    {"symbol_nested_item_sibling", "- - (d)\n  - 'e'\n", make_expected_symbol_nested_item_sibling},
     {"symbol_property_sibling_property", "a: (rgb)\nb: 1\n", make_expected_symbol_property_sibling_property},
     {"symbol_property", "type: (list)\n", make_expected_symbol_property},
     {"symbol_root_comment", "(a)  # note\n\n", make_expected_symbol_root_comment},
