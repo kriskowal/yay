@@ -180,23 +180,9 @@ fn encode_yay_multiline_object(obj: &HashMap<String, Value>, indent: usize) -> S
 /// dash, one level deeper.
 fn encode_yay_multiline_array(arr: &[Value], indent: usize) -> String {
     let pad = "  ".repeat(indent);
-    let follows_symbol = matches!(arr.first(), Some(Value::Symbol(_)));
     let items: Vec<String> = arr
         .iter()
-        .map(|v| {
-            let encoded = match v {
-                Value::String(s)
-                    if follows_symbol
-                        && !s.is_empty()
-                        && s.chars()
-                            .all(|c| c.is_alphanumeric() || c == '_' || c == '-') =>
-                {
-                    s.clone()
-                }
-                _ => encode_yay(v, indent + 1),
-            };
-            format!("- {}", encoded)
-        })
+        .map(|v| format!("- {}", encode_yay(v, indent + 1)))
         .collect();
     items.join(&format!("\n{}", pad))
 }

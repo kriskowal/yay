@@ -23,6 +23,21 @@ fn symbols_round_trip_through_yay_and_yson() {
 }
 
 #[test]
+fn symbol_led_block_array_preserves_string_values() {
+    let value = Value::Array(vec![
+        Value::Symbol("call".into()),
+        Value::String("42".into()),
+        Value::String("true".into()),
+        Value::String("null".into()),
+        Value::String("e".into()),
+        Value::Object(Default::default()),
+    ]);
+
+    let source = encode(&value, Format::Yay);
+    assert_eq!(parse(&source).unwrap(), value, "encoded as {source:?}");
+}
+
+#[test]
 fn shon_s_makes_a_symbol() {
     let args = ["-S".to_string(), "list".to_string()];
     assert_eq!(

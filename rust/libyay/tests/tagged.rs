@@ -116,9 +116,8 @@ fn test_meh_normalizes_tag_spacing() {
     for (meh, yay) in cases {
         assert_eq!(format_yay(meh).unwrap(), yay, "from {:?}", meh);
     }
-    for refused in ["a: (t) 1\n"] {
-        assert!(format_yay(refused).is_err(), "{:?} formatted", refused);
-    }
+    let refused = "a: (t) 1\n";
+    assert!(format_yay(refused).is_err(), "{:?} formatted", refused);
 }
 
 #[test]
