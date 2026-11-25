@@ -1,0 +1,113 @@
+[
+  {
+    "label": "Overview",
+    "link": "/"
+  },
+  {
+    "label": "The language",
+    "items": [
+      {
+        "label": "1. Null and booleans",
+        "link": "/language/01-null-and-booleans/"
+      },
+      {
+        "label": "2. Numbers",
+        "link": "/language/02-numbers/"
+      },
+      {
+        "label": "3. Strings",
+        "link": "/language/03-strings/"
+      },
+      {
+        "label": "4. Byte arrays",
+        "link": "/language/04-bytes/"
+      },
+      {
+        "label": "5. Arrays",
+        "link": "/language/05-arrays/"
+      },
+      {
+        "label": "6. Objects",
+        "link": "/language/06-objects/"
+      },
+      {
+        "label": "7. Tagged values",
+        "link": "/language/07-tagged/"
+      },
+      {
+        "label": "8. References",
+        "link": "/language/08-references/"
+      },
+      {
+        "label": "9. Symbols (stub)",
+        "link": "/language/09-symbols/"
+      },
+      {
+        "label": "10. Undefined (stub)",
+        "link": "/language/10-undefined/"
+      }
+    ]
+  },
+  {
+    "label": "Errors",
+    "link": "/errors/"
+  },
+  {
+    "label": "All cases (appendix)",
+    "link": "/cases/"
+  },
+  {
+    "label": "Transcoding",
+    "link": "/transcoding/"
+  },
+  {
+    "label": "Libraries",
+    "items": [
+      {
+        "label": "Overview",
+        "link": "/lib/"
+      },
+      {
+        "label": "JavaScript",
+        "link": "/lib/js/"
+      },
+      {
+        "label": "Python",
+        "link": "/lib/python/"
+      },
+      {
+        "label": "Rust",
+        "link": "/lib/rust/"
+      },
+      {
+        "label": "Go",
+        "link": "/lib/go/"
+      },
+      {
+        "label": "C",
+        "link": "/lib/c/"
+      },
+      {
+        "label": "Java",
+        "link": "/lib/java/"
+      },
+      {
+        "label": "Scheme",
+        "link": "/lib/scheme/"
+      }
+    ]
+  },
+  {
+    "label": "Command line",
+    "items": [
+      {
+        "label": "The yay command",
+        "link": "/bin/"
+      },
+      {
+        "label": "Reformatting MEH to YAY",
+        "link": "/bin/meh/"
+      }
+    ]
+  }
+]
