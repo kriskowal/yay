@@ -1458,6 +1458,7 @@ function parseInlineObjectWithFallback(s, ctx, lineNum, col) {
 
 function parseScalarAtom(s, ctx = {}, lineNum = 0, col = 0) {
   if (s === "null") return null;
+  if (s === "undefined") return undefined;
   if (s === "true") return true;
   if (s === "false") return false;
   if (s === "nan") return NaN;
@@ -1507,6 +1508,14 @@ function parseScalarAtom(s, ctx = {}, lineNum = 0, col = 0) {
     return decodeReferenceText(uri, ctx, lineNum, col);
   }
   if (s.startsWith("<")) return parseAngleBytes(s, ctx, lineNum, col);
+  // The keyword with more glued to it, as `undefinedx`: the error is at
+  // the first character past the keyword, as the other ports report it.
+  if (s.startsWith("undefined") && s.length > "undefined".length) {
+    const n = "undefined".length;
+    throw new Error(
+      `Unexpected character "${s[n]}"` + locSuffix(ctx, lineNum, col + n),
+    );
+  }
   // Bare words are not valid - strings must be quoted
   const firstChar = s.charAt(0) || "?";
   throw new Error(
