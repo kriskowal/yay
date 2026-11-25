@@ -3,7 +3,7 @@ import assert from "node:assert";
 import fs from "fs";
 import path from "path";
 
-import { parseYay, reference, tagged } from "./yay.js";
+import { parseYay, reference, symbol, tagged } from "./yay.js";
 import { casesDir, cases } from "./test-helpers.js";
 
 const testRoot = casesDir("test");

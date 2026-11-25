@@ -34,7 +34,7 @@ const SIMPLE_ESCAPES = Object.freeze({
  * Parses a YAY document string and returns the corresponding JavaScript value.
  * @param {string} source - UTF-8 YAY document
  * @param {ParseOptions} [options] - Decoding hooks and error-message options
- * @returns {unknown} - Parsed value (null, bigint, number, boolean, string, Array, object, Uint8Array)
+ * @returns {unknown} - Parsed YAY value, including symbol and tagged records
  */
 function parseYay(source, options = {}) {
   if (typeof options === "string") {
@@ -49,6 +49,12 @@ function parseYay(source, options = {}) {
     throw new TypeError("decodeReference must be a function");
   }
   if (
+    options.decodeSymbol !== undefined &&
+    typeof options.decodeSymbol !== "function"
+  ) {
+    throw new TypeError("decodeSymbol must be a function");
+  }
+  if (
     options.bytes !== undefined &&
     options.bytes !== "plain" &&
     options.bytes !== "immutable" &&
@@ -59,6 +65,7 @@ function parseYay(source, options = {}) {
   const ctx = {
     filename: options.filename || undefined,
     decodeReference: options.decodeReference,
+    decodeSymbol: options.decodeSymbol || symbol,
     bytes: options.bytes,
   };
   const lines = scan(source, ctx);
@@ -197,6 +204,8 @@ function checkCommentSpacing(s, hash, ctx, lineNum, col) {
  * @property {string=} filename - Optional filename for error messages
  * @property {(uri: string) => unknown=} decodeReference - Turn a
  * reference's URI text into the caller's value
+ * @property {(name: string) => unknown=} decodeSymbol - Turn a symbol's name
+ * into the caller's value; defaults to `symbol`
  * @property {'plain'|'immutable'|((bytes: Uint8Array) => unknown)=} bytes -
  * How to make a byte value: a plain Uint8Array by default, an immutable
  * byteArray when asked, or a caller's hook
@@ -206,6 +215,7 @@ function checkCommentSpacing(s, hash, ctx, lineNum, col) {
  * @typedef {Object} ParseContext
  * @property {string=} filename
  * @property {(uri: string) => unknown=} decodeReference
+ * @property {(name: string) => unknown} decodeSymbol
  * @property {'plain'|'immutable'|((bytes: Uint8Array) => unknown)=} bytes
  */
 
@@ -509,11 +519,26 @@ function parseRoot(tokens, ctx = {}) {
   // A tagged root block: the tags alone on the first line, the block below
   // at column 0
   if (t.type === "text" && t.text.startsWith("(")) {
-    const [tags, rest] = parsePrefix(t.text, ctx, t.lineNum ?? 0, t.col ?? 0);
+    const lineNum = t.lineNum ?? 0;
+    const col = t.col ?? 0;
+    const [, firstEnd] = parseTag(t.text, ctx, lineNum, col);
+    if (t.text[firstEnd] === ":") {
+      throw new Error("A key is a string" + locSuffix(ctx, lineNum, col));
+    }
+    let tags, rest;
+    try {
+      [tags, rest] = parsePrefix(t.text, ctx, lineNum, col);
+    } catch (error) {
+      if (skipBlank(tokens, i + 1, true) < tokens.length) throw error;
+      return parseScalar(t.text, ctx, lineNum, col);
+    }
     if (rest !== "") throw prefixWithoutBlock(ctx, t.lineNum ?? 0, t.col ?? 0);
     const j = skipBlank(tokens, i + 1, true);
     if (j >= tokens.length) {
-      throw prefixWithoutBlock(ctx, t.lineNum ?? 0, t.col ?? 0);
+      return parseScalar(t.text, ctx, t.lineNum ?? 0, t.col ?? 0);
+    }
+    if (!rootBlockFollows(tokens, j)) {
+      throw prefixOverInlineValue(ctx, t.lineNum ?? 0, t.col ?? 0);
     }
     return wrapPrefix(parseRoot(tokens.slice(j), ctx), tags);
   }
@@ -1336,7 +1361,16 @@ function parseScalar(
       ? syntax.firstTag
       : undefined;
   if (first !== undefined) {
-    if (first === 0) throw prefixWithoutBlock(ctx, lineNum, col);
+    if (first === 0) {
+      const [name, n] = parseTag(s, ctx, lineNum, col);
+      const [tags, m] = parseSuffix(s.slice(n), ctx, lineNum, col + n);
+      if (n + m !== s.length) {
+        throw new Error(
+          "Unexpected text after a tag" + locSuffix(ctx, lineNum, col + n),
+        );
+      }
+      return wrapTags(decodeSymbolText(name, ctx), tags);
+    }
     const atomEnd = s.slice(0, first).trimEnd().length;
     const [tags, n] = parseSuffix(
       s.slice(atomEnd),
@@ -2031,12 +2065,15 @@ function parseListItem(tokens, i, listIndent, ctx) {
         tokens[j].type === "stop" ||
         (tokens[j].indent ?? 0) <= listIndent
       ) {
-        throw prefixWithoutBlock(ctx, lineNum, col);
+        return parseValue(tokens, i, ctx);
+      }
+      if (!listBlockFollows(tokens, j, listIndent)) {
+        throw prefixOverInlineValue(ctx, lineNum, col);
       }
       const [value, k] = parseListItem(tokens, j, listIndent, ctx);
       return [wrapPrefix(value, tags), k];
     }
-    if (!prefixTakes(rest)) throw prefixWithoutBlock(ctx, lineNum, col);
+    if (!prefixTakes(rest)) throw prefixOverInlineValue(ctx, lineNum, col);
     // Swap the one token in place and restore it, rather than copying the
     // whole token array for each tagged item (which is quadratic in the
     // number of items).
@@ -2452,9 +2489,36 @@ function parsePropertyValue(
   let valuePart = keyValue.valuePart;
   let tags = null;
   if (valuePart.startsWith("(")) {
-    [tags, valuePart] = parsePrefix(valuePart, ctx, lineNum, keyValue.valueCol);
+    const symbolText = valuePart;
+    try {
+      [tags, valuePart] = parsePrefix(
+        valuePart,
+        ctx,
+        lineNum,
+        keyValue.valueCol,
+      );
+    } catch {
+      return [
+        parseScalar(symbolText, ctx, lineNum, keyValue.valueCol),
+        i + 1,
+      ];
+    }
+    if (valuePart === "" && !propertyBlockFollows(tokens, i, baseIndent)) {
+      const following = tokens[skipBlank(tokens, i + 1, true)];
+      if (
+        following &&
+        (following.indent ?? 0) > baseIndent &&
+        following.type === "text"
+      ) {
+        throw prefixOverInlineValue(ctx, lineNum, keyValue.valueCol);
+      }
+      return [
+        parseScalar(symbolText, ctx, lineNum, keyValue.valueCol),
+        i + 1,
+      ];
+    }
     if (!prefixTakes(valuePart)) {
-      throw prefixWithoutBlock(ctx, lineNum, keyValue.valueCol);
+      throw prefixOverInlineValue(ctx, lineNum, keyValue.valueCol);
     }
   }
 
@@ -2783,6 +2847,53 @@ function parseRootObject(tokens, i, ctx = {}) {
 const PASS_STYLE = Symbol.for("passStyle");
 
 /**
+ * A symbol record: a name distinguished from a string, in the shape Endo's
+ * reified symbols use. The record is shallowly frozen and has no payload.
+ * @param {string} name
+ * @returns {object}
+ */
+function symbol(name) {
+  if (typeof name !== "string") {
+    throw new TypeError("A symbol's name must be a string");
+  }
+  return Object.freeze(
+    Object.create(Object.prototype, {
+      [PASS_STYLE]: { value: "symbol" },
+      [Symbol.toStringTag]: { value: name },
+    }),
+  );
+}
+
+/**
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+function isSymbol(value) {
+  if (
+    value === null ||
+    typeof value !== "object" ||
+    Object.getPrototypeOf(value) !== Object.prototype ||
+    !Object.isFrozen(value)
+  ) {
+    return false;
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  const passStyle = descriptors[PASS_STYLE];
+  const name = descriptors[Symbol.toStringTag];
+  return (
+    Reflect.ownKeys(descriptors).length === 2 &&
+    passStyle?.value === "symbol" &&
+    passStyle.enumerable === false &&
+    passStyle.writable === false &&
+    passStyle.configurable === false &&
+    typeof name?.value === "string" &&
+    name.enumerable === false &&
+    name.writable === false &&
+    name.configurable === false
+  );
+}
+
+/**
  * A tagged value: a tag, any string, and one payload, any YAY value.
  * The outer record is frozen, ready for a hardened environment to harden its
  * payload and accept it as Endo pass data.
@@ -3103,6 +3214,93 @@ function prefixWithoutBlock(ctx, lineNum, col) {
   );
 }
 
+/**
+ * The error for a prefix whose following line is an inline value. A tag line
+ * without a following block is a symbol instead.
+ * @param {ParseContext} ctx
+ * @param {number} lineNum
+ * @param {number} col
+ */
+function prefixOverInlineValue(ctx, lineNum, col) {
+  return new Error(
+    "A tag before an inline value is refused; a tag alone is a symbol" +
+      locSuffix(ctx, lineNum, col),
+  );
+}
+
+/** Whether tokens[i] begins a root block rather than an inline value. */
+function rootBlockFollows(tokens, i) {
+  const token = tokens[i];
+  if (token?.type === "start" && token.text === "-") return true;
+  if (token?.type !== "text") return false;
+  const text = token.text;
+  if (text === "`" || text.startsWith("` ") || text.startsWith(">")) {
+    return true;
+  }
+  if (
+    findKeyColonOutsideQuotes(text) >= 0 &&
+    !text.startsWith("{") &&
+    !text.startsWith("[")
+  ) {
+    return true;
+  }
+  if (!text.startsWith("(")) return false;
+  let rest;
+  try {
+    [, rest] = parsePrefix(text, {}, 0, 0);
+  } catch {
+    return false;
+  }
+  if (rest !== "") return false;
+  const next = skipBlank(tokens, i + 1, true);
+  return next < tokens.length && rootBlockFollows(tokens, next);
+}
+
+/** Whether tokens[i] begins a block belonging to a list item at listIndent. */
+function listBlockFollows(tokens, i, listIndent) {
+  const token = tokens[i];
+  if (!token || (token.indent ?? 0) <= listIndent) return false;
+  if (token.type === "start" && token.text === "-") return true;
+  if (token.type !== "text") return false;
+  if (
+    findKeyColonOutsideQuotes(token.text) >= 0 &&
+    !token.text.startsWith("{") &&
+    !token.text.startsWith("[")
+  ) {
+    return true;
+  }
+  if (!token.text.startsWith("(")) return false;
+  let rest;
+  try {
+    [, rest] = parsePrefix(token.text, {}, 0, 0);
+  } catch {
+    return false;
+  }
+  if (rest !== "") return prefixTakes(rest);
+  const next = skipBlank(tokens, i + 1);
+  return next < tokens.length && listBlockFollows(tokens, next, listIndent);
+}
+
+/** Whether a property's following token begins its block value. */
+function propertyBlockFollows(tokens, i, baseIndent) {
+  const next = skipBlank(tokens, i + 1, true);
+  if (next >= tokens.length) return false;
+  const token = tokens[next];
+  if (token.type === "start" && token.text === "-") {
+    return (token.indent ?? 0) >= baseIndent;
+  }
+  if (token.type !== "text" || (token.indent ?? 0) <= baseIndent) {
+    return false;
+  }
+  const trimmed = token.text.trim();
+  if (trimmed.startsWith('"') || trimmed.startsWith("'")) return true;
+  return (
+    findKeyColonOutsideQuotes(token.text) >= 0 &&
+    !token.text.startsWith("{") &&
+    !token.text.startsWith("[")
+  );
+}
+
 // --- References ---
 
 /**
@@ -3314,6 +3512,17 @@ function decodeReferenceText(uri, ctx, lineNum, col) {
 }
 
 /**
+ * Turn a symbol name into the caller's representation. parseYay installs
+ * `symbol` as the default hook.
+ * @param {string} name
+ * @param {ParseContext} ctx
+ * @returns {unknown}
+ */
+function decodeSymbolText(name, ctx) {
+  return ctx.decodeSymbol(name);
+}
+
+/**
  * Whether a code unit is an ASCII hex digit.
  * @param {number} c
  */
@@ -3471,6 +3680,8 @@ function capDataToYson({ body, slots }, options = {}) {
 
 export {
   parseYay,
+  symbol,
+  isSymbol,
   tagged,
   isTagged,
   reference,

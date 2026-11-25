@@ -10,6 +10,8 @@ import { makeTagged, passStyleOf, Far } from "@endo/marshal";
 
 import {
   parseYay,
+  symbol,
+  isSymbol,
   isTagged,
   isReference,
   reference,
@@ -94,5 +96,40 @@ describe("references: a CapData round trip", () => {
     const again = toCapData(value);
     assert.deepStrictEqual(again.slots, capData.slots);
     assert.deepStrictEqual(JSON.parse(capDataToYson(again)), JSON.parse(yson));
+  });
+});
+
+describe("symbols: a CapData round trip", () => {
+  it("carries %name verbatim through Endo and back to the record", () => {
+    const marshal = makeSmallcapsMarshal();
+    const capData = ysonToCapData('"%method-name"');
+    assert.deepStrictEqual(capData, {
+      body: '#"%method-name"',
+      slots: [],
+    });
+
+    const endoSymbol = marshal.fromCapData(capData);
+    assert.strictEqual(endoSymbol, Symbol.for("method-name"));
+    assert.deepStrictEqual(marshal.toCapData(endoSymbol), capData);
+    assert.strictEqual(capDataToYson(capData), '"%method-name"');
+
+    const record = parseYay("(method-name)\n");
+    assert.ok(isSymbol(record));
+    assert.deepStrictEqual(record, symbol("method-name"));
+  });
+
+  it("keeps @@iterator plain and leaves alternate mapping to decodeSymbol", () => {
+    const capData = ysonToCapData('"%@@iterator"');
+    assert.deepStrictEqual(capData, {
+      body: '#"%@@iterator"',
+      slots: [],
+    });
+    assert.strictEqual(capDataToYson(capData), '"%@@iterator"');
+
+    const value = parseYay("(@@iterator)\n", {
+      decodeSymbol: (name) => Symbol.for(name),
+    });
+    assert.strictEqual(value, Symbol.for("@@iterator"));
+    assert.notStrictEqual(value, Symbol.iterator);
   });
 });
