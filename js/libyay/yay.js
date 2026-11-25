@@ -2999,6 +2999,18 @@ function tagged(tag, payload) {
   }
   checkWellFormed(tag, "a tag");
   checkWellFormedDeep(payload, "payload");
+  return taggedRecord(tag, payload);
+}
+
+/**
+ * The tagged record, unchecked: for the parser, whose tags and strings the
+ * scanner has already checked, so that a deeply tagged document is not
+ * walked once per tag.
+ * @param {string} tag
+ * @param {unknown} payload
+ * @returns {object}
+ */
+function taggedRecord(tag, payload) {
   return Object.freeze(
     Object.create(Object.prototype, {
       [PASS_STYLE]: { value: "tagged" },
@@ -3235,7 +3247,7 @@ function parsePrefix(s, ctx, lineNum, col) {
  * @param {string[]} tags
  */
 function wrapTags(value, tags) {
-  return tags.reduce((v, tag) => tagged(tag, v), value);
+  return tags.reduce((v, tag) => taggedRecord(tag, v), value);
 }
 
 /**
