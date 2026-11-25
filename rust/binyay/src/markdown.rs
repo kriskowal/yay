@@ -271,6 +271,7 @@ fn kind(value: &Value) -> &'static str {
         Value::Object(_) => "an object",
         Value::Bytes(_) => "a byte array",
         Value::Reference(_) => "a reference",
+        Value::Symbol(_) => "a symbol",
         Value::Tagged(_, _) => "a tagged value",
     }
 }
@@ -438,6 +439,11 @@ mod tests {
                 "content absent",
                 obj(&[("title", s("t"))]),
                 "---\ntitle: \"t\"\n---\n",
+            ),
+            (
+                "symbol in front matter",
+                obj(&[("kind", Value::Symbol("list".into()))]),
+                "---\nkind: (list)\n---\n",
             ),
             (
                 "content empty",

@@ -70,6 +70,11 @@ fn cbor_to_value(cbor: &CborValue) -> Result<Value, String> {
             }
             Ok(Value::Object(obj))
         }
+        CborValue::Tag(280, inner) => match inner.as_ref() {
+            CborValue::Text(name) => Ok(Value::Symbol(name.clone())),
+            CborValue::Array(_) => Err("CBOR tag 280 over an array names an uninterned or packaged symbol; YAY symbols are interned by name".to_string()),
+            _ => Err("CBOR tag 280 needs a text string".to_string()),
+        },
         CborValue::Tag(tag, _) => Err(format!(
             "CBOR tagged value (tag {}) has no YAY equivalent",
             tag
@@ -102,6 +107,13 @@ fn write_value(buf: &mut Vec<u8>, value: &Value) -> Result<(), String> {
         }
         Value::Tagged(_, _) => {
             Err("CBOR has no tagged value with a string tag (its tags are numbers)".to_string())
+        }
+        Value::Symbol(name) => {
+            write_type_and_length(buf, 6, 280);
+            let bytes = name.as_bytes();
+            write_type_and_length(buf, 3, bytes.len() as u64);
+            buf.extend_from_slice(bytes);
+            Ok(())
         }
         Value::Null => {
             // CBOR simple value 22 = null

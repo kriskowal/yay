@@ -36,6 +36,7 @@ fn values_equal(a: &Value, b: &Value) -> bool {
         }
         (Value::Tagged(at, ap), Value::Tagged(bt, bp)) => at == bt && values_equal(ap, bp),
         (Value::Reference(a), Value::Reference(b)) => a == b,
+        (Value::Symbol(a), Value::Symbol(b)) => a == b,
         _ => false,
     }
 }
@@ -427,6 +428,7 @@ fn exercise_value_accessors(value: &Value) {
     let _ = value.as_array();
     let _ = value.as_object();
     let _ = value.as_bytes();
+    let _ = value.as_symbol();
     let _ = value.json_incompatibility();
 
     // Exercise Debug formatting

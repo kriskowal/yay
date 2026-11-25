@@ -102,7 +102,7 @@ pub fn scan_shon(args: &[String]) -> Result<(usize, usize), ShonError> {
 }
 
 /// Parse a SHON expression starting with any trigger (`[`, `[]`, `[--]`, `-x`,
-/// `-b` or `-s`). The path `-` reads stdin, at most once per expression.
+/// `-b`, `-s` or `-S`). The path `-` reads stdin, at most once per expression.
 /// Returns the parsed value and the number of arguments consumed.
 pub fn parse_shon(args: &[String]) -> Result<(Value, usize), ShonError> {
     let (_, stdin_reads) = scan_shon(args)?;
@@ -116,8 +116,13 @@ fn shon_expression(args: &[String], files: &mut Files) -> Result<(Value, usize),
         Some("-x") => parse_shon_hex(args),
         Some("-b") => shon_file_bytes(args, files),
         Some("-s") => shon_file_string(args, files),
+        Some("-S") => {
+            let mut pos = 0;
+            let value = parse_value(args, &mut pos, files)?;
+            Ok((value, pos))
+        }
         _ => Err(ShonError(
-            "Expected '[', '-x', '-b' or '-s' to start SHON expression".into(),
+            "Expected '[', '-x', '-b', '-s' or '-S' to start SHON expression".into(),
         )),
     }
 }
@@ -402,6 +407,16 @@ fn parse_value(args: &[String], pos: &mut usize, files: &mut Files) -> Result<Va
             }
             let payload = parse_value(args, pos, files)?;
             Ok(Value::Tagged(tag, Box::new(payload)))
+        }
+        // Symbol: the next token is its name.
+        "-S" => {
+            *pos += 1;
+            if *pos >= args.len() {
+                return Err(ShonError("-S requires a symbol name".into()));
+            }
+            let name = args[*pos].clone();
+            *pos += 1;
+            Ok(Value::Symbol(name))
         }
         // Hex bytes
         "-x" => {
@@ -1008,6 +1023,10 @@ mod tests {
         assert_eq!(
             parse_shon(&args(&["[", "a", "]"])),
             Ok((Value::Array(vec![Value::String("a".into())]), 3))
+        );
+        assert_eq!(
+            parse_shon(&args(&["-S", "list"])),
+            Ok((Value::Symbol("list".into()), 2))
         );
         assert!(parse_shon(&args(&["a"])).is_err());
     }

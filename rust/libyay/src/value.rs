@@ -32,6 +32,9 @@ pub enum Value {
     /// [`Value::reference`] or [`Reference::new`], which refuse text that is
     /// not a reference's.
     Reference(Reference),
+    /// Interned symbol, equal to another symbol with the same name and never
+    /// equal to a string.
+    Symbol(String),
 }
 
 impl Value {
@@ -119,6 +122,14 @@ impl Value {
         }
     }
 
+    /// Returns the name if this is a `Symbol`.
+    pub fn as_symbol(&self) -> Option<&str> {
+        match self {
+            Value::Symbol(name) => Some(name),
+            _ => None,
+        }
+    }
+
     /// Returns a description of why this value cannot be represented in JSON,
     /// or `None` if it can be represented.
     ///
@@ -183,6 +194,7 @@ impl fmt::Debug for Value {
             }
             Value::Tagged(tag, payload) => write!(f, "{:?} ({:?})", payload, tag),
             Value::Reference(uri) => write!(f, "<{}>", uri),
+            Value::Symbol(name) => write!(f, "({})", name),
         }
     }
 }
