@@ -3676,6 +3676,27 @@ function mapDollars(value, f, path = "$") {
 }
 
 /**
+ * JSON text for a JSON value, as JSON.stringify writes it but for negative
+ * zero, which JSON.stringify writes as 0 and YSON and smallcaps write and
+ * read as -0.
+ * @param {unknown} value
+ * @returns {string}
+ */
+function stringifyJson(value) {
+  if (Object.is(value, -0)) return "-0";
+  if (Array.isArray(value)) {
+    return `[${value.map(stringifyJson).join(",")}]`;
+  }
+  if (value !== null && typeof value === "object") {
+    const members = Object.entries(value).map(
+      ([k, v]) => `${JSON.stringify(k)}:${stringifyJson(v)}`,
+    );
+    return `{${members.join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+
+/**
  * From YSON to CapData: each distinct reference goes to `slots` in order of
  * first appearance, and the body names it `$0`, `$1`, ... as smallcaps
  * names a remotable. The URI is checked against YAY's reference rule before
@@ -3729,7 +3750,7 @@ function ysonToCapData(yson, options = {}) {
     }
     return `$${slot}`;
   });
-  return { body: `#${JSON.stringify(body)}`, slots };
+  return { body: `#${stringifyJson(body)}`, slots };
 }
 
 /**
@@ -3786,7 +3807,7 @@ function capDataToYson({ body, slots }, options = {}) {
     checkReferenceText(uri);
     return `$${uri}`;
   });
-  return JSON.stringify(yson);
+  return stringifyJson(yson);
 }
 
 export {

@@ -133,3 +133,21 @@ describe("symbols: a CapData round trip", () => {
     assert.notStrictEqual(value, Symbol.iterator);
   });
 });
+
+describe("references: the bridge keeps negative zero", () => {
+  // JSON.stringify writes -0 as 0; YSON and smallcaps both write -0
+  it("ysonToCapData writes -0 as -0", () => {
+    const { body } = ysonToCapData('{"z": -0, "l": [-0, 0, 1.5]}');
+    assert.strictEqual(body, '#{"z":-0,"l":[-0,0,1.5]}');
+    const value = makeSmallcapsMarshal().fromCapData({ body, slots: [] });
+    assert.ok(Object.is(value.z, -0));
+  });
+
+  it("capDataToYson writes -0 as -0", () => {
+    const yson = capDataToYson({
+      body: '#[-0,{"#tag":"t","payload":-0}]',
+      slots: [],
+    });
+    assert.strictEqual(yson, '[-0,{"#tag":"t","payload":-0}]');
+  });
+});
