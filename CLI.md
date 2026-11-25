@@ -38,19 +38,24 @@ yay [OPTIONS] [FILE|DIR]
 ```
 
 When no file is specified, reads from stdin.
-When a directory is specified, processes all `.yay` files recursively.
+When a directory is specified, processes each `.yay` file directly in it,
+not in its subdirectories, and exits 1 if any of them failed.
+Only one file or directory may be named.
 
 ## Options
 
 | Option | Description |
 |--------|-------------|
-| `-f, --from FORMAT` | Input format (default: `meh`); supported: `meh`, `yay`, `json`, `yson`, `md`, `yd` |
-| `-t, --to FORMAT` | Output format (default: `yay`); supported: `yay`, `json`, `yson`, `js`, `go`, `python`, `rust`, `c`, `java`, `scheme`, `md`, `yd` |
+| `-f, --from FORMAT` | Input format (default: `meh`, or `yay` with `--check`); supported: `meh`, `yay`, `json`, `yson`, `yaml`, `toml`, `cbor`, `md`, `yd` |
+| `-t, --to FORMAT` | Output format (default: `yay`); supported: `yay`, `json`, `yson`, `js`, `go`, `python`, `rust`, `c`, `java`, `scheme`, `yaml`, `toml`, `cbor`, `diag`, `md`, `yd` |
 | `-w, --write` | Write output to file with inferred extension |
 | `-o, --output FILE` | Write output to specified file (not valid with directory input) |
 | `--check` | Without `-t`: validate without producing output (exit 0 if valid, 1 if invalid). With `-t`: also require that writing the input as `-t` leaves it unchanged. See [Validation Mode](#validation-mode) |
 | `-h, --help` | Print help |
 | `-V, --version` | Print version |
+
+Format names have aliases: `javascript` for `js`, `py` for `python`, `rs`
+for `rust`, `scm` for `scheme` and `yml` for `yaml`. `-t meh` writes YAY.
 
 ### Input Formats
 
@@ -315,8 +320,9 @@ A front matter `content` without a final newline stays in the front matter.
 
 ## Validation Mode
 
-`--check` produces no output, and what it checks depends on whether `-t` is
-given.
+`--check` writes no converted output. For each file that passes it prints
+`<file>: ok` on stdout (nothing for stdin), and for each that fails it prints
+the error on stderr. What it checks depends on whether `-t` is given.
 
 Without `-t`, `--check` checks that the input is valid. It reads strict YAY by
 default; use `--from meh` for lenient MEH, or any other input format.
@@ -543,16 +549,16 @@ notes: `
 yay config.yay
 ```
 
-### Validate all YAY files in a project (lenient)
+### Strictly validate the YAY files in a directory
 
 ```bash
 yay --check .
 ```
 
-### Strictly validate all YAY files in a project
+### Leniently validate the YAY files in a directory
 
 ```bash
-yay --from yay --check .
+yay --from meh --check .
 ```
 
 ### Convert to YSON
