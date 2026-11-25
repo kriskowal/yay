@@ -1,0 +1,1 @@
+test/from-cbor/symbol-map-key.cbor: CBOR map key must be a text string, got: Tag(280, Text("a"))

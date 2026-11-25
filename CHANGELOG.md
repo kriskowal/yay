@@ -2,6 +2,20 @@
 
 ## binyay 3.0.0
 
+**YAY reaches data-model parity with OCapN and Endo.** YAY gains its eleventh
+kind of value, a symbol: a name distinguished from a string by type and
+compared by content. A symbol reuses the tag syntax when the tag annotates
+nothing: `(method-name)` at the root, `type: (list)` as a property value,
+`- (item)` in an array, or `(a)` in an inline container. A line of tags with a
+block below at the expected indent remains a tagged block; without one, its
+first tag is a symbol and the rest are suffix tags. Symbols include the empty
+name `()`, use a tag's characters and escapes, and have no special `@@`
+meaning. SHON gains `-S name`. YSON and JSON write `%name`; YAML and TOML
+refuse symbols. CBOR carries a symbol as registered tag 280 over its name.
+Every port uses its native or named symbol model; JavaScript's default is the
+frozen Endo-compatible symbol record, avoiding global-registry stuffing while
+supporting deep equality.
+
 **Tagged values.** YAY gains a ninth kind of value: a tag, which is any
 string, and one payload, which is any value, as Endo's `makeTagged`,
 OCapN and CBOR have it. A tag is always in parentheses: after an inline

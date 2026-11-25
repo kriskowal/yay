@@ -1,0 +1,1 @@
+test/from-cbor/symbol-array-null-name.cbor: CBOR tag 280 over an array names an uninterned or packaged symbol; YAY symbols are interned by name

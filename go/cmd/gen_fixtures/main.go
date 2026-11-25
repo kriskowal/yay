@@ -57,6 +57,7 @@ func main() {
 		// compiled inside it
 		expr = strings.ReplaceAll(expr, "yay.Tagged{", "Tagged{")
 		expr = strings.ReplaceAll(expr, "yay.MustReference(", "MustReference(")
+		expr = strings.ReplaceAll(expr, "yay.Symbol{", "Symbol{")
 		fixtures = append(fixtures, fixture{
 			name: baseName,
 			expr: expr,
