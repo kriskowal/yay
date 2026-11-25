@@ -1,8 +1,29 @@
 # Symbols
 
 Status: proposed, 2026-11-24, against the 3.0.0 release branch
-(`tower/pr-upstream-3-0-0` at `70f1f8e`). Extends
-[tagged-values.md](tagged-values.md) and [references.md](references.md).
+(`tower/pr-upstream-3-0-0` at `70f1f8e`); revised 2026-11-25 after Kris's
+review. Extends [tagged-values.md](tagged-values.md) and
+[references.md](references.md).
+
+## Revision of 2026-11-25
+
+Kris reviewed the first edition (927cbb2) on 2026-11-24 and marked two
+blocks. This edition folds both in:
+
+- **No `@@` rule.** "Omit the @ hotelling rule. We will move away from
+  supporting well-known symbols." YAY gives well-known symbols no meaning:
+  `(@@iterator)` is the registered symbol named `@@iterator` in every
+  port, JavaScript included. § 3 drops the rule, the corpus drops its two
+  cases, and the open question on it is settled. `Symbol.for(name)` stays
+  the JavaScript reification, more simply than before (§ 3). The one place
+  Endo's current `@@` convention still shows is the CapData bridge, which
+  escapes a name that begins with `@@` so Endo does not read it as a
+  well-known symbol.
+- **CBOR tag 280.** "There does happen to be a tag for symbols ... in
+  CBOR." There is: IANA's CBOR Tags registry has tag **280, Symbol**, over
+  a string or an array, registered 2025-04-03 by Mihai Bazon. § 4 now
+  transcodes a YAY symbol to and from `280("name")`, and the table there
+  replaces the line that CBOR refuses a symbol.
 
 ## Problem
 
@@ -26,8 +47,8 @@ regard a parenthesized tag that annotates nothing as a symbol.
 The written form in every position, the data model, the hooks and types in
 each port, YSON, JSON, SHON, MEH, binyay's transcodes, the corpus, and a
 plan of builder jobs. Not in scope: YAY Schema's matcher for symbols
-(a schema-patterns follow-on), and a CBOR mapping, which waits on one for
-tagged values and references.
+(a schema-patterns follow-on), and a CBOR mapping for tagged values and
+references, which have no registered tag to use (§ 4).
 
 ## 1. The written form
 
@@ -150,7 +171,7 @@ it.
 
 | Target | Symbol as |
 |---|---|
-| `js` | `symbol(name)`: `Symbol.for(name)`, with the `@@` rule below; a `decodeSymbol(name)` option overrides it, as `decodeReference` does for references |
+| `js` | `symbol(name)`: `Symbol.for(name)` for every name; a `decodeSymbol(name)` option overrides it, as `decodeReference` does for references |
 | `rust` | `Value::Symbol(String)` |
 | `python` | a frozen dataclass `Symbol(name: str)`, `__eq__` and `__hash__` by name, as OCapN's Python has `Symbol('name')` |
 | `go` | `type Symbol struct { Name string }`, comparable |
@@ -161,13 +182,16 @@ it.
 
 **JavaScript.** `symbol(name)` returns the registered symbol `Symbol.for(name)`,
 which is `===` to every other symbol of that name, is what Endo's
-`passStyleOf` calls `'symbol'` today, and is what Endo's smallcaps decodes
-`%name` to. To agree with Endo on every name, `symbol` follows
-`passableSymbolForName`: a name `@@x` names the well-known `Symbol.x` when
-there is one and is refused otherwise, and `@@@@x` is `Symbol.for("@@x")`;
-the writer inverts this as `nameForPassableSymbol` does. `isSymbol(v)` is
-`typeof v === "symbol"` with a registered key or well-known name. libyay
-does not depend on Endo; the rule is ten lines. The alternative, OCapN's
+`passStyleOf` calls `'symbol'` today, and is what CBOR tag 280's
+specification says a JavaScript decoder makes of its string form (§ 4).
+Every name is plain: `(@@iterator)` is `Symbol.for("@@iterator")`, never
+`Symbol.iterator`, and no name is reserved or refused. `isSymbol(v)` is
+`typeof v === "symbol" && Symbol.keyFor(v) !== undefined`, and the writer
+refuses a symbol with no registered key (a well-known symbol or one from
+`Symbol()`) as it refuses any value outside the model. Dropping the `@@`
+rule leaves this choice standing and simpler: registered symbols intern by
+name, as YAY's model does, and the writer's inverse is `Symbol.keyFor`
+alone. The alternative, OCapN's
 proposed envelope `{[Symbol.for('passStyle')]: 'symbol', [Symbol.toStringTag]: name}`,
 is what libyay's `tagged()` already does for tagged values, avoids the
 registry-stuffing hazard of `Symbol.for` on untrusted input, and is the
@@ -178,13 +202,20 @@ when Endo does, as a major version. The parser's own hazard, interning
 every name in an untrusted document, is the caller's to bound through
 `decodeSymbol`; the design note says so.
 
-**YSON** writes a symbol as smallcaps does, the string `%name`, and reads
-`%name` back as a symbol. A string that begins with `%` takes the `!`
+**YSON** writes a symbol as smallcaps does, the string `%name` with the
+name verbatim, and reads `%name` back as a symbol. A string that begins with `%` takes the `!`
 escape, which the YSON reader and writer in Rust and the JavaScript bridge
 must add to their special set if it is missing (`yson.rs` handles `#`, `+`,
 `-`, `*`, `$` and `!` today). `ysonToCapData` and `capDataToYson` carry
-`%name` unchanged, so Endo's `fromCapData` decodes a YAY symbol as a
-passable symbol with no bridge logic.
+`%name` unchanged, with one exception while Endo keeps its `@@`
+convention (`passableSymbolForName` in `@endo/pass-style`, which reads
+`%@@x` as the well-known `Symbol.x` and `%@@@@x` as `Symbol.for("@@x")`):
+`ysonToCapData` writes a name that begins with `@@` with a second `@@`,
+`%@@@@iterator`, and `capDataToYson` removes it, so Endo's `fromCapData`
+decodes `(@@iterator)` as `Symbol.for("@@iterator")`. A smallcaps `%@@x`
+that is not so escaped is an Endo well-known symbol, which YAY cannot hold,
+and `capDataToYson` refuses it. When Endo drops well-known symbols, the
+escape goes with them, in the bridge alone.
 
 **JSON** cannot hold a symbol. `yay -t json` writes the smallcaps string
 `"%name"`, as it writes a tagged value as the smallcaps object; `-f json`
@@ -196,11 +227,49 @@ are case-sensitive).
 
 ## 4. binyay and MEH
 
-**Transcodes.** YAML, TOML and CBOR refuse a symbol as they refuse a
-tagged value and a reference ("CBOR has no symbol; its tags are numbers").
-When a CBOR mapping is designed for the three, a symbol is a CBOR tag over
-a text string, and Syrup, OCapN's binary, already has a symbol type to
-match. Markdown and Yaydown front matter carry symbols as YAY.
+**Transcodes.** YAML and TOML refuse a symbol as they refuse a tagged
+value and a reference. Markdown and Yaydown front matter carry symbols as
+YAY. CBOR carries a symbol through its registered symbol tag.
+
+**CBOR tag 280.** IANA's registry, [Concise Binary Object Representation
+(CBOR) Tags](https://www.iana.org/assignments/cbor-tags/), lists tag 280,
+data item "string or array", semantics "Symbol", registered 2025-04-03,
+reference Mihai Bazon's ["CBOR extensions for Lisp and other dynamic
+languages"](https://github.com/mishoo/cbor.lisp/blob/e1428a5/clext-spec.txt)
+(by Mihai Bazon and Eugene Zaikonnikov, reviewed by Carsten Bormann and
+Christian Amsüss; it registers 280 to 283, Symbol, Linked list, Character
+and Object, for Lisp and other dynamic languages, Scheme among them). Its
+data item has three forms:
+
+- a text string, the name of a symbol in the language's central registry
+  (Common Lisp's keywords, JavaScript's `Symbol.for`, Scheme's keyword
+  symbols): "a decoder should produce what is most sensible for the target
+  language";
+- `[NAME]` or `[null, NAME]`, an uninterned symbol;
+- `[PACKAGE, NAME]`, a symbol interned in a named package.
+
+A YAY symbol is the first form exactly: one registry, interned by name.
+
+| Direction | Rule |
+|---|---|
+| YAY to CBOR | a symbol is tag 280 over a determinate text string of its name: `(method-name)` is `280("method-name")`, bytes `d9 0118 6b` then the 11 bytes of the name; `()` is `280("")` |
+| CBOR to YAY | tag 280 over a text string is the symbol of that name, in any position a value takes |
+| CBOR to YAY | tag 280 over an array is refused: YAY has no uninterned or packaged symbol ("CBOR tag 280 over an array names an uninterned or packaged symbol; YAY symbols are interned by name") |
+| CBOR to YAY | tag 280 over anything else is refused ("CBOR tag 280 needs a text string") |
+| CBOR to YAY | a map key of tag 280 is refused, as any key that is not a text string is today |
+
+**With tagged values.** binyay's CBOR refuses every CBOR tag on read and
+every YAY tagged value and reference on write (`cbor.rs`); tag 280 becomes
+the one tag it reads and writes, and the rest stand. A YAY tag's name is a
+string and is never read as a CBOR tag number: `(280) "x"` is a tagged
+value, refused as before, never `280("x")`. A tagged symbol, `(s) (t)`, is
+a tagged value and is refused with them; the symbol inside it would be
+`280("s")` once tagged values have a CBOR mapping. That mapping, when it is
+designed, needs a tag of its own over a name and a value (CBOR's tags are
+numbers, and no registered tag takes a string name); it nests tag 280
+unchanged, and nothing here constrains it. Tag 280 under any other CBOR
+tag is refused with the outer tag. Syrup, OCapN's binary, has its own
+symbol type, which matches.
 
 **MEH.** `Item::Tags` over the root and the prefix split in property and
 item context (`meh.rs` lines 237, 308, 393) today refuse tags without a
@@ -253,7 +322,6 @@ Valid:
 | `symbol-escaped` | `(a\)b)` | `symbol("a)b")` |
 | `symbol-spaces` | `( a b )` | `symbol(" a b ")` |
 | `symbol-unicode` | `(méthode)` | `symbol("méthode")` |
-| `symbol-at-at` | `(@@iterator)` | JS `Symbol.iterator`; other ports the name `@@iterator` |
 
 Invalid (`test/nay`):
 
@@ -265,7 +333,6 @@ Invalid (`test/nay`):
 | `symbol-prefix-over-symbol` | `a: (t)` over `  (s)` | a prefix over an inline value; write `a: (s) (t)` |
 | `symbol-root-then-root-symbol` | `(a)` then `(b)` at column 0 | the same |
 | `symbol-item-prefix-over-symbol` | `- (t)` over `  (s)` | the same |
-| `symbol-at-at-unknown` | `(@@notWellKnown)` | JS only: reserved for a well-known symbol; other ports accept it |
 
 Rewritten: `tagged-prefix-at-end-of-document`, `tagged-item-property-sibling-item`,
 `tagged-item-property-sibling-property` and `tagged-prefix-nested-bullet-sibling`
@@ -277,8 +344,17 @@ nay, and their message changes to name the symbol reading
 MEH: `symbol-loose-tags.loose.meh` (`a:(s)(t)`, root `(a)(b)`) with its
 `.yay`. YSON: `%name` both ways and `!%literal` for the string, in the Rust
 YSON tests and `codec.test.js`. CapData: `capdata.test.js` round-trips
-`(method-name)` through `makeMarshal` to `Symbol.for("method-name")` and
-`(@@iterator)` to `Symbol.iterator`. SHON: `-S list`, `-S ""`.
+`(method-name)` through `makeMarshal` to `Symbol.for("method-name")`, and
+the bridge's escape: a YAY symbol named `@@iterator` to `%@@@@iterator` and
+`Symbol.for("@@iterator")` and back, and Endo's `%@@iterator` refused.
+SHON: `-S list`, `-S ""`.
+
+CBOR (`test/cbor`, `.cbor` and `.diag` from YAY): `symbol-root`
+(`280("method-name")`), `symbol-empty` (`280("")`), and an object and array
+holding symbols. `test/from-cbor`: `symbol.cbor` to `.yay`, and `.error`
+cases for tag 280 over `["a"]`, `[null, "a"]`, `["pkg", "a"]`, an integer,
+and as a map key. The YAY-to-CBOR refusal of `(s) (t)` sits beside the
+existing tagged-value refusal.
 
 ## 7. Plan
 
@@ -286,14 +362,16 @@ Builder jobs, each with checks, parked on Kris's acceptance of this
 design; the spec and corpus land first and the ports fan out from it.
 
 1. `build-yay-symbols-spec-corpus`: `GRAMMAR.md`, `SHON.md`, `CHANGELOG.md`
-   (3.1.0), `test/yay`, `test/nay`, `test/meh`, and every port's expected
+   (3.1.0), `test/yay`, `test/nay`, `test/meh`, `test/cbor`,
+   `test/from-cbor`, and every port's expected
    files, written by hand from the tables above; the generators
    (`c/gen_fixtures.py`, `go/cmd/gen_fixtures`, `java/gen_fixtures.sh`)
    rerun. Checks: `--check` on every `.yay`; no duplicated case.
 2. `build-yay-symbols-rust`: `Value::Symbol`, lexer and parser, writer,
-   MEH, YSON, SHON `-S`, transcodes refusing, every `-t <lang>` generator.
+   MEH, YSON, SHON `-S`, CBOR tag 280 both ways, YAML and TOML refusing,
+   every `-t <lang>` generator.
 3. `build-yay-symbols-js`: parser, `symbol`, `isSymbol`, `decodeSymbol`,
-   the `@@` rule, YSON and the CapData bridge, Endo tests.
+   YSON and the CapData bridge with its `@@` escape, Endo tests.
 4. `build-yay-symbols-python`, 5. `-go`, 6. `-c`, 7. `-java`,
    8. `-scheme`: each port's type, parser and writer where it has one.
 9. `build-yay-symbols-release-3-1-0`: README, GUIDE, the release kit,
@@ -312,8 +390,19 @@ design; the spec and corpus land first and the ports fan out from it.
   later major.
 - Considered and rejected: symbols in 3.0.0 before the push. Reason:
   § 5.
-- Considered and rejected: a CBOR tag now. Reason: tagged values and
-  references have none; one design for the three.
+- Considered and rejected: the `@@` rule, following Endo's
+  `passableSymbolForName` in libyay. Reason: Kris, 2026-11-24: "We will
+  move away from supporting well-known symbols."
+- Considered and rejected: CBOR tag 39, Identifier (Lucas Clemente,
+  2014). Reason: it marks any data item as an identifier (an integer key
+  not meant for arithmetic), not a name distinct from a string; tag 280 is
+  registered as Symbol.
+- Considered and rejected: refusing symbols in CBOR until tagged values
+  have a mapping. Reason: a registered tag exists for symbols alone, and
+  tagged values need one of their own either way.
+- Considered and rejected: tag 280's array forms for anything. Reason:
+  YAY has one registry and no packages; a `[PACKAGE, NAME]` read as a name
+  would conflate symbols that the source keeps apart.
 
 ## Test plan
 
@@ -333,18 +422,22 @@ document valid today changes.
    passable in Endo today, what smallcaps decodes `%name` to, with a
    `decodeSymbol` hook for the OCapN envelope), or the envelope object from
    the OCapN draft, which Endo does not yet pass?
-2. **The `@@` rule.** Should libyay follow `passableSymbolForName` so that
-   `(@@iterator)` is `Symbol.iterator` in JavaScript and `(@@x)` is refused
-   when no well-known symbol `x` exists (recommended: libyay and Endo then
-   agree on every name), or treat every name as plain, so `(@@iterator)` is
-   `Symbol.for("@@iterator")`, which Endo would write back as `%@@@@iterator`?
-3. **Version.** 3.1.0 after the 3.0.0 push (recommended, § 5), or fold
+2. **Version.** 3.1.0 after the 3.0.0 push (recommended, § 5), or fold
    symbols into 3.0.0 before it?
-4. **The empty symbol.** Accept `()` as `symbol("")` (recommended, one
+3. **The empty symbol.** Accept `()` as `symbol("")` (recommended, one
    rule), or refuse it?
-5. **JSON.** Write `"%name"` in `yay -t json` (recommended, the tagged
+4. **JSON.** Write `"%name"` in `yay -t json` (recommended, the tagged
    precedent), or refuse a symbol there as YAML and TOML do?
-6. **SHON.** `-S name` (recommended; `-S` is free) or another letter?
-7. **Ordering.** Symbols after references, by name (recommended, the
+5. **SHON.** `-S name` (recommended; `-S` is free) or another letter?
+6. **Ordering.** Symbols after references, by name (recommended, the
    appended-kind precedent), or among the scalars, as Endo's `rankOrder`
    places symbols after strings?
+7. **The CapData bridge's `@@` escape.** While Endo still reads `%@@x` as
+   a well-known symbol, should `ysonToCapData` write a YAY symbol named
+   `@@x` as `%@@@@x` and `capDataToYson` refuse an unescaped `%@@x`
+   (recommended: YAY's own formats stay plain and Endo still decodes the
+   symbol YAY meant; the escape leaves with Endo's rule), or should YSON
+   itself carry Endo's escape?
+8. **CBOR tag 280's array forms.** Refuse `[NAME]`, `[null, NAME]` and
+   `[PACKAGE, NAME]` on read (recommended: YAY symbols are interned by name
+   and have no package), or read `[NAME]` as the symbol `NAME`?
