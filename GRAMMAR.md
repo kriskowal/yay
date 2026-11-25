@@ -779,14 +779,26 @@ YAY defines twelve value types:
 | Symbol | A name (a string); distinguished from a string by type, compared by content |
 | Undefined | The `undefined` keyword: absence, distinct from null |
 
-A reference is never equal to a string, nor to bytes: two references are
-equal when their text is, code point for code point, with no URI
-normalization. Two symbols are equal when their names are, code point for code
-point; a symbol is never equal to a string, a tag or a value of another kind.
-Undefined is equal only to itself: never to null, the string `"undefined"` or
-the symbol `(undefined)`.
-Where a port orders values, references come after tagged values, by text, and
-symbols come after references, by name. Undefined comes last, after symbols.
+### Equality and ordering
+
+YAY's value equality is type-sensitive and structural. A reference is never
+equal to a string or bytes: two references are equal when their text is, code
+point for code point, with no URI normalization. Two symbols are equal when
+their names are, code point for code point; a symbol is never equal to a
+string, a tag or a value of another kind. Undefined is equal only to itself:
+never to null, the string `"undefined"` or the symbol `(undefined)`. NaN is
+equal to NaN. Positive and negative zero are distinct expressible values.
+
+For use as keys or sorting operands, equality and ordering are defined only
+over YAY's **comparable subset**: every value except negative zero, and every
+container or tagged value whose contents are themselves comparable. A port
+must refuse a negative zero, including one nested at any depth, when an API
+requires a comparable value. It must not normalize negative zero to positive
+zero.
+
+Where a port orders comparable values, references come after tagged values,
+by text; symbols come after references, by name; and undefined comes last,
+after symbols.
 
 Object keys are always strings.
 Object key order is not significant; implementations may enumerate keys in

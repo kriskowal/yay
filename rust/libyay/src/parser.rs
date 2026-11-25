@@ -2946,8 +2946,8 @@ fn parse_scalar_atom(s: &str, ctx: &ParseContext, line_num: usize, col: usize) -
     if let Some(v) = parse_keyword(s) {
         return Ok(v);
     }
-    if s.starts_with("undefined") {
-        let c = s[9..].chars().next().unwrap_or('?');
+    if let Some(rest) = s.strip_prefix("undefined") {
+        let c = rest.chars().next().unwrap_or('?');
         return Err(ParseError::UnexpectedChar(c, String::new()).with_location(
             ctx,
             line_num,

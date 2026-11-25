@@ -96,14 +96,23 @@ impl Hash for Value {
     }
 }
 
-impl PartialOrd for Value {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
+impl Value {
+    /// Compares two values for YAY key or sorting purposes.
+    ///
+    /// Returns `None` if either value is outside YAY's comparable subset.
+    /// Negative zero, including negative zero nested inside a container or
+    /// tagged value, is expressible but deliberately not comparable.
+    pub fn compare(&self, other: &Self) -> Option<Ordering> {
+        if !self.is_comparable() || !other.is_comparable() {
+            return None;
+        }
+        Some(self.compare_comparable(other))
     }
-}
 
-impl Ord for Value {
-    fn cmp(&self, other: &Self) -> Ordering {
+    /// Compares two values that are known to be in YAY's comparable subset.
+    ///
+    /// The caller establishes this invariant through [`Value::is_comparable`].
+    fn compare_comparable(&self, other: &Self) -> Ordering {
         let kinds = self.kind_rank().cmp(&other.kind_rank());
         if kinds != Ordering::Equal {
             return kinds;
@@ -120,23 +129,33 @@ impl Ord for Value {
                 }
             }
             (Value::String(a), Value::String(b)) | (Value::Symbol(a), Value::Symbol(b)) => a.cmp(b),
-            (Value::Array(a), Value::Array(b)) => a.cmp(b),
+            (Value::Array(a), Value::Array(b)) => compare_value_slices(a, b),
             (Value::Object(a), Value::Object(b)) => {
                 let mut a: Vec<_> = a.iter().collect();
                 let mut b: Vec<_> = b.iter().collect();
                 a.sort_by(|x, y| x.0.cmp(y.0));
                 b.sort_by(|x, y| x.0.cmp(y.0));
-                a.cmp(&b)
+                for ((a_key, a_value), (b_key, b_value)) in a.iter().zip(&b) {
+                    let ordering = a_key.cmp(b_key);
+                    if ordering != Ordering::Equal {
+                        return ordering;
+                    }
+                    let ordering = a_value.compare_comparable(b_value);
+                    if ordering != Ordering::Equal {
+                        return ordering;
+                    }
+                }
+                a.len().cmp(&b.len())
             }
             (Value::Bytes(a), Value::Bytes(b)) => a.cmp(b),
-            (Value::Tagged(at, av), Value::Tagged(bt, bv)) => (at, av).cmp(&(bt, bv)),
+            (Value::Tagged(at, av), Value::Tagged(bt, bv)) => {
+                at.cmp(bt).then_with(|| av.compare_comparable(bv))
+            }
             (Value::Reference(a), Value::Reference(b)) => a.cmp(b),
             _ => unreachable!("equal value kind ranks have matching variants"),
         }
     }
-}
 
-impl Value {
     fn kind_rank(&self) -> u8 {
         match self {
             Value::Null => 0,
@@ -153,6 +172,25 @@ impl Value {
             Value::Undefined => 11,
         }
     }
+
+    /// Returns whether this value is in YAY's comparable subset.
+    ///
+    /// Negative zero is expressible and remains distinct from positive zero,
+    /// but it is not a key and cannot participate in YAY sorting. Containers
+    /// are comparable only when all their values are comparable. Accordingly,
+    /// [`Value::compare`] returns `None` if either operand contains negative
+    /// zero. `Value` deliberately does not implement `Ord` or `PartialOrd`, so
+    /// callers cannot bypass this refusal with an unconditional ordering.
+    pub fn is_comparable(&self) -> bool {
+        match self {
+            Value::Float(value) => value.to_bits() != (-0.0_f64).to_bits(),
+            Value::Array(values) => values.iter().all(Value::is_comparable),
+            Value::Object(object) => object.values().all(Value::is_comparable),
+            Value::Tagged(_, payload) => payload.is_comparable(),
+            _ => true,
+        }
+    }
+
     /// Returns `true` if this value is null.
     pub fn is_null(&self) -> bool {
         matches!(self, Value::Null)
@@ -283,6 +321,16 @@ impl Value {
     }
 }
 
+fn compare_value_slices(left: &[Value], right: &[Value]) -> Ordering {
+    for (left, right) in left.iter().zip(right) {
+        let ordering = left.compare_comparable(right);
+        if ordering != Ordering::Equal {
+            return ordering;
+        }
+    }
+    left.len().cmp(&right.len())
+}
+
 impl fmt::Debug for Value {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -389,7 +437,10 @@ mod tests {
     fn undefined_is_its_own_kind_and_orders_last() {
         assert_eq!(Value::Undefined, Value::Undefined);
         assert_ne!(Value::Undefined, Value::Null);
-        assert!(Value::Undefined > Value::Symbol("z".into()));
+        assert_eq!(
+            Value::Undefined.compare(&Value::Symbol("z".into())),
+            Some(Ordering::Greater)
+        );
         assert_ne!(hash(&Value::Undefined), hash(&Value::Null));
     }
 
@@ -398,5 +449,32 @@ mod tests {
         assert_eq!(Value::Float(f64::NAN), Value::Float(f64::NAN));
         assert_ne!(Value::Float(-0.0), Value::Float(0.0));
         assert_ne!(hash(&Value::Float(-0.0)), hash(&Value::Float(0.0)));
+    }
+
+    #[test]
+    fn negative_zero_is_not_comparable() {
+        let negative_zero = Value::Float(-0.0);
+        let positive_zero = Value::Float(0.0);
+
+        assert!(!negative_zero.is_comparable());
+        assert_eq!(negative_zero.compare(&positive_zero), None);
+        assert_eq!(positive_zero.compare(&negative_zero), None);
+
+        let nested = Value::Array(vec![Value::Integer(1.into()), negative_zero]);
+        assert!(!nested.is_comparable());
+        assert_eq!(nested.compare(&nested), None);
+    }
+
+    #[test]
+    fn noncanonical_nans_obey_equality_hash_and_ordering_laws() {
+        let canonical = Value::Float(f64::NAN);
+        let negative = Value::Float(f64::from_bits(0xfff8_0000_0000_0001));
+        let signaling = Value::Float(f64::from_bits(0x7ff0_0000_0000_0001));
+
+        for value in [&negative, &signaling] {
+            assert_eq!(canonical, *value);
+            assert_eq!(canonical.compare(value), Some(Ordering::Equal));
+            assert_eq!(hash(&canonical), hash(value));
+        }
     }
 }

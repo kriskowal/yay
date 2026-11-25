@@ -68,7 +68,7 @@ well-formed percent-encodings).
 
 | YAY Type | Scheme Type | Notes |
 |----------|-------------|-------|
-| `null` | `'null` | Symbol |
+| `null` | `yay-null` | Distinct record value |
 | big integer | exact integer | Arbitrary precision |
 | float64 | inexact number | Including `+inf.0`, `-inf.0`, `+nan.0` |
 | boolean | `#t` / `#f` | |
@@ -129,7 +129,7 @@ null
 
 [null-literal.scm](https://github.com/kriskowal/yay/blob/main/test/scm/null-literal.scm)
 ```scheme
-'null
+yay-null
 ```
 
 ## Booleans
