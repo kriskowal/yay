@@ -1,0 +1,117 @@
+/* The YAY page's look (kriskowal.com/yay/): its colours, Comic Mono for code,
+   its rainbow header. Prose is the system sans serif. */
+@font-face {
+  font-family: 'Comic Mono';
+  src: url('/yay/ComicMono.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
+@font-face {
+  font-family: 'Comic Mono';
+  src: url('/yay/ComicMono-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: block;
+}
+
+:root {
+  --yay-accent: #d946ef;
+  --yay-green: #16a34a;
+  --yay-red: #e11d48;
+  --yay-tag: #2563eb;
+  --yay-ref: #a16207;
+  --party-pink: #ec4899;
+  --party-orange: #f97316;
+  --party-yellow: #eab308;
+  --party-green: #22c55e;
+  --party-blue: #3b82f6;
+  --party-purple: #a855f7;
+  --sl-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --sl-font-mono: 'Comic Mono', 'SF Mono', 'Fira Code', Menlo, Monaco, Consolas, monospace;
+  --sl-color-accent-low: #3b0a45;
+  --sl-color-accent: #d946ef;
+  --sl-color-accent-high: #f5d0fe;
+  --sl-color-white: #f4f4f5;
+  --sl-color-gray-1: #e5e7eb;
+  --sl-color-gray-2: #c8ccd4;
+  --sl-color-gray-3: #9aa1ae;
+  --sl-color-gray-4: #7b8394;
+  --sl-color-gray-5: #3b4252;
+  --sl-color-gray-6: #2e3440;
+  --sl-color-black: #1f232b;
+  --yay-code-bg: #262b35;
+  --yay-border: #3b4252;
+}
+
+:root[data-theme='light'] {
+  --sl-color-accent-low: #fae8ff;
+  --sl-color-accent: #c026d3;
+  --sl-color-accent-high: #86198f;
+  --sl-color-white: #2e3440;
+  --sl-color-gray-1: #3b4252;
+  --sl-color-gray-2: #4c566a;
+  --sl-color-gray-3: #7b8394;
+  --sl-color-gray-4: #9aa1ae;
+  --sl-color-gray-5: #e5e7eb;
+  --sl-color-gray-6: #f4f4f5;
+  --sl-color-gray-7: #fafafa;
+  --sl-color-black: #ffffff;
+  --yay-code-bg: #f4f4f5;
+  --yay-border: #e5e7eb;
+}
+
+.yay-site-title { display: flex; align-items: baseline; gap: 0.6rem; white-space: nowrap; }
+.yay-site-title a { text-decoration: none; }
+.yay-home .rainbow {
+  font-size: 1.6rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  background: linear-gradient(135deg, var(--party-pink), var(--party-orange), var(--party-yellow), var(--party-green), var(--party-blue), var(--party-purple));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.yay-ref { color: var(--sl-color-gray-2); font-weight: 600; font-size: var(--sl-text-base); }
+
+/* The YAY page's heading sizes. */
+.sl-markdown-content h2 { font-size: 1.75rem; border-bottom: 2px solid var(--yay-accent); padding-bottom: 0.2rem; }
+
+/* Corpus cases: the document beside its value, as on the YAY page. */
+.sl-markdown-content pre {
+  font-family: var(--sl-font-mono);
+  background: var(--yay-code-bg);
+  border: 0;
+  border-radius: 8px;
+  padding: 0.6rem 0.8rem;
+  overflow-x: auto;
+  line-height: 1.45;
+  font-size: 0.875rem;
+  margin: 0.3rem 0 0.6rem;
+}
+.sl-markdown-content :not(pre) > code {
+  font-family: var(--sl-font-mono);
+  background: var(--yay-code-bg);
+  border-radius: 4px;
+  padding: 0.05rem 0.3rem;
+}
+.sl-markdown-content .case {
+  border: 1px solid var(--yay-border);
+  border-radius: 10px;
+  padding: 0.5rem 0.8rem;
+  margin: 0.8rem 0;
+}
+.sl-markdown-content .case.yay { border-left: 4px solid var(--yay-green); }
+.sl-markdown-content .case.nay { border-left: 4px solid var(--yay-red); }
+.sl-markdown-content .case .name { font-weight: 600; font-size: 0.95rem; margin: 0; }
+.sl-markdown-content .case .label { color: var(--sl-color-gray-3); font-size: 0.8rem; margin: 0.2rem 0 0; overflow-wrap: anywhere; }
+.sl-markdown-content .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 0.8rem; margin: 0; }
+.sl-markdown-content .pair > div { min-width: 0; margin: 0; }
+@media (max-width: 40rem) { .sl-markdown-content .pair { grid-template-columns: minmax(0, 1fr); } }
+.sl-markdown-content .ctl { color: var(--yay-red); }
+.sl-markdown-content .stub { border: 2px dashed var(--yay-accent); border-radius: 10px; padding: 0.8rem; }
+.sl-markdown-content .run .status { color: var(--sl-color-gray-3); }
+.sl-markdown-content .run .err { color: var(--yay-red); }
+.sl-markdown-content .grammar { border-left: 3px solid var(--yay-border); padding-left: 0.8rem; }
+
+.sl-markdown-content h3 { font-size: 1.3rem; }
