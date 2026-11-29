@@ -38,19 +38,24 @@ yay [OPTIONS] [FILE|DIR]
 ```
 
 When no file is specified, reads from stdin.
-When a directory is specified, processes all `.yay` files recursively.
+When a directory is specified, processes each `.yay` file directly in it,
+not in its subdirectories, and exits 1 if any of them failed.
+Only one file or directory may be named.
 
 ## Options
 
 | Option | Description |
 |--------|-------------|
-| `-f, --from FORMAT` | Input format (default: `meh`); supported: `meh`, `yay`, `json`, `yson`, `md`, `yd` |
-| `-t, --to FORMAT` | Output format (default: `yay`); supported: `yay`, `json`, `yson`, `js`, `go`, `python`, `rust`, `c`, `java`, `scheme`, `md`, `yd` |
+| `-f, --from FORMAT` | Input format (default: `meh`, or `yay` with `--check`); supported: `meh`, `yay`, `json`, `yson`, `yaml`, `toml`, `cbor`, `md`, `yd` |
+| `-t, --to FORMAT` | Output format (default: `yay`); supported: `yay`, `json`, `yson`, `js`, `go`, `python`, `rust`, `c`, `java`, `scheme`, `yaml`, `toml`, `cbor`, `diag`, `md`, `yd` |
 | `-w, --write` | Write output to file with inferred extension |
 | `-o, --output FILE` | Write output to specified file (not valid with directory input) |
 | `--check` | Without `-t`: validate without producing output (exit 0 if valid, 1 if invalid). With `-t`: also require that writing the input as `-t` leaves it unchanged. See [Validation Mode](#validation-mode) |
 | `-h, --help` | Print help |
 | `-V, --version` | Print version |
+
+Format names have aliases: `javascript` for `js`, `py` for `python`, `rs`
+for `rust`, `scm` for `scheme` and `yml` for `yaml`. `-t meh` writes YAY.
 
 ### Input Formats
 
@@ -315,8 +320,9 @@ A front matter `content` without a final newline stays in the front matter.
 
 ## Validation Mode
 
-`--check` produces no output, and what it checks depends on whether `-t` is
-given.
+`--check` writes no converted output. For each file that passes it prints
+`<file>: ok` on stdout (nothing for stdin), and for each that fails it prints
+the error on stderr. What it checks depends on whether `-t` is given.
 
 Without `-t`, `--check` checks that the input is valid. It reads strict YAY by
 default; use `--from meh` for lenient MEH, or any other input format.
@@ -352,6 +358,35 @@ yay --check -f yd -t yd README.md      # Yaydown: front matter strict, document 
 This is a formatting check, like `gofmt -l`, not canonicalization: two
 documents with the same value can both pass and still differ, in key order,
 quoting or comments.
+
+## Formatting in Place
+
+`-w` writes the output beside the input, with the output format's extension.
+For a `.yay` file and the default `-t yay`, that is the input file itself, so
+`yay -w` rewrites a file in place, as `gofmt -w` does:
+
+```bash
+yay -w config.yay              # Read lenient MEH, write canonical YAY back
+yay -f yay -w config.yay       # The same, but only if it is already strict YAY
+yay -w configs/                # Every .yay file in configs/
+```
+
+The rewrite is atomic. binyay writes the new text to a temporary file in the
+same directory and renames it over the old one, so a reader sees the old file
+or the new one, never a mix. A file that fails to parse is left untouched, and
+the command exits 1. The new file keeps the old one's permissions, and a
+symbolic link is followed: the file it names is replaced and the link stays.
+`-w` needs a file or a directory; it refuses stdin.
+
+MEH reads almost anything, and what it cannot read as a value it reads as a
+string: `a: {` becomes `a: "{"`. To see what `-w` would change before it
+changes anything, check first. `--check -t yay` writes nothing and names the
+first line that differs in each file, on stderr, so with stdout discarded it
+lists the files that `-w` would rewrite, as `gofmt -l` does:
+
+```bash
+yay --check -f meh -t yay configs/ >/dev/null
+```
 
 ## Formatting Behavior
 
@@ -514,16 +549,16 @@ notes: `
 yay config.yay
 ```
 
-### Validate all YAY files in a project (lenient)
+### Strictly validate the YAY files in a directory
 
 ```bash
 yay --check .
 ```
 
-### Strictly validate all YAY files in a project
+### Leniently validate the YAY files in a directory
 
 ```bash
-yay --from yay --check .
+yay --from meh --check .
 ```
 
 ### Convert to YSON
