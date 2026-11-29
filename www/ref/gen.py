@@ -593,13 +593,13 @@ MEH, for "Meh, close enough to YAY", is the lenient reading of YAY. It accepts w
 
 ## To stdout
 
-`-f meh` is the default, so `yay loose.yay` would do; naming it says what the input is.
+MEH is the default input format, so no `-f` is needed to read the loose file. `--check` is the exception: there the default is strict YAY, and checking MEH takes `-f meh`, as below.
 
-{run(["-f", "meh", "loose.yay"], cites=cites[:1])}
+{run(["loose.yay"], cites=cites[:1])}
 
 ## To another file
 
-{run(["-f", "meh", "-o", "canonical.yay", "loose.yay"], cites=cites[:1])}
+{run(["-o", "canonical.yay", "loose.yay"], cites=cites[:1])}
 {run([], shell="cat canonical.yay")}
 
 ## Is it formatted?
@@ -614,7 +614,7 @@ Strict YAY refuses the loose file outright. To ask whether a file is already can
 
 `-w` writes the output beside the input with the output format's extension, so a `.yay` file is rewritten as itself, atomically.
 
-{run(["-f", "meh", "-w", "loose.yay"], cites=cites[:1])}
+{run(["-w", "loose.yay"], cites=cites[:1])}
 {run([], shell="cat loose.yay")}
 
 ## Across a directory
@@ -622,7 +622,7 @@ Strict YAY refuses the loose file outright. To ask whether a file is already can
 First list what would change, with stdout discarded so that only the files that differ are named, then rewrite them all. Each `.yay` file directly in the directory is read; subdirectories are not, so `configs/sub/deep.yay` keeps its loose spacing.
 
 {run([], shell="yay --check -f meh -t yay configs >/dev/null", cites=["meh/" + first, "yay/object-multiline.yay"])}
-{run(["-f", "meh", "-w", "configs"])}
+{run(["-w", "configs"])}
 {run([], shell="yay --check -f meh -t yay configs >/dev/null && echo formatted")}
 {run([], shell="cat configs/items.yay configs/sub/deep.yay")}
 
@@ -630,7 +630,7 @@ First list what would change, with stdout discarded so that only the files that 
 
 MEH reads almost anything, and what it cannot read as another value it reads as a string. A broken file is not refused but rewritten: `a: {{` becomes `a: "{{"`. Check first, and read the diff, or rewrite with `-f yay -w`, which only reformats files that are already strict YAY and leaves any other untouched.
 
-{run([], shell="printf 'a: {\\n' > typo.yay && yay -f meh typo.yay")}
+{run([], shell="printf 'a: {\\n' > typo.yay && yay typo.yay")}
 """
     page("bin/meh.md", "Reformatting MEH to YAY", "Turning loose MEH into canonical YAY with yay.", body,
          "Reformatting MEH to YAY")

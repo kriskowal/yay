@@ -959,8 +959,8 @@ point: (point)
 ```
 
 YAY writes exactly one space before each tag.
-MEH accepts any number of spaces, or none, so `yay -f meh -t yay`
-normalizes `'X-1'(sku)` to `'X-1' (sku)`.
+MEH, which `yay` reads by default, accepts any number of spaces, or none,
+so `yay` normalizes `'X-1'(sku)` to `'X-1' (sku)`.
 See [GRAMMAR.md](GRAMMAR.md#tagged-values) for the details.
 
 ## URI References
