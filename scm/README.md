@@ -78,10 +78,17 @@ never equals a string or a tagged value with the same text.
 ;; #<tagged tag: "tag" payload: symbol>
 ```
 
+### Undefined and null
+
+`yay-undefined` and `yay-null` are distinct singleton record values,
+recognized by `yay-undefined?` and `yay-null?`. Native symbols such as
+`(undefined)` and `(null)` therefore remain distinct from both values.
+
 ## Type Mapping
 
 | YAY Type | Scheme Type | Notes |
 |----------|-------------|-------|
+| `undefined` | `yay-undefined` | Distinct record value; `yay-undefined?` |
 | `null` | `yay-null` | Distinct record value |
 | big integer | exact integer | Arbitrary precision |
 | float64 | inexact number | Including `+inf.0`, `-inf.0`, `+nan.0` |

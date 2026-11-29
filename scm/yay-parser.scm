@@ -3,6 +3,18 @@
 
 (use-modules (ice-9 receive) (srfi srfi-9))
 
+;; Undefined and null are distinct records, so native Scheme symbols with
+;; those names remain available to represent YAY symbols.
+(define-record-type <yay-null>
+  (%make-yay-null)
+  yay-null?)
+(define yay-null (%make-yay-null))
+
+(define-record-type <yay-undefined>
+  (%make-yay-undefined)
+  yay-undefined?)
+(define yay-undefined (%make-yay-undefined))
+
 ;; Error handling
 (define (yay-error msg)
   (error msg))
@@ -1223,8 +1235,9 @@
   (let ((base (if (pair? base-arg) (car base-arg) 0))
         (s (string-trim s)))
     (cond
-     ((string=? s "") 'null)
-     ((string=? s "null") 'null)
+     ((string=? s "") yay-null)
+     ((string=? s "undefined") yay-undefined)
+     ((string=? s "null") yay-null)
      ((string=? s "true") #t)
      ((string=? s "false") #f)
      ((string=? s "nan") +nan.0)
@@ -1246,7 +1259,7 @@
             ;; Not a keyword, string, or number - reject bare words
             (if (> (string-length s) 0)
                 (yay-error (string-append "Unexpected character \"" (string (string-ref s 0)) "\""))
-                'null)))))))
+                yay-null)))))))
 
 ;; Validate unquoted key characters (alphanumeric, underscore, and hyphen)
 (define (validate-unquoted-key key-raw)
@@ -1389,7 +1402,8 @@
 (define (parse-scalar-atom s . base-arg)
   (let ((base (if (pair? base-arg) (car base-arg) 0)))
   (cond
-   ((string=? s "null") 'null)
+   ((string=? s "undefined") yay-undefined)
+   ((string=? s "null") yay-null)
    ((string=? s "true") #t)
    ((string=? s "false") #f)
    ((string=? s "nan") +nan.0)
@@ -1411,7 +1425,7 @@
           ;; Not a keyword, string, or number - reject bare words
           (if (> (string-length s) 0)
               (yay-error (string-append "Unexpected character \"" (string (string-ref s 0)) "\""))
-              'null)))))))
+              yay-null)))))))
 
 ;; Main parser state
 (define (make-parser tokens)
@@ -1759,7 +1773,7 @@
 (define (parse-value-with-indent p base-indent base-offset)
   (let ((t (parser-peek p)))
     (if (not t)
-        'null
+        yay-null
         (case (token-type t)
           ((start)
            (cond
@@ -1791,9 +1805,12 @@
                (parser-advance! p)
                (parse-scalar s base-offset))
               ;; Keywords
+              ((string=? s "undefined")
+               (parser-advance! p)
+               yay-undefined)
               ((string=? s "null")
                (parser-advance! p)
-               'null)
+               yay-null)
               ((string=? s "true")
                (parser-advance! p)
                #t)
@@ -1888,7 +1905,7 @@
                             ((not next)
                              (yay-error "Expected value after property"))
                             (else
-                             (list (cons key 'null))))))
+                             (list (cons key yay-null))))))
                         ;; Empty object
                         ((string=? value-part "{}")
                          (parser-advance! p)
@@ -1938,7 +1955,7 @@
            (parse-value p -1 base-offset))
           (else
            (parser-advance! p)
-           'null)))))
+           yay-null)))))
 
 ;; Parse block string for property (handles indentation)
 (define (parse-block-string-for-property p first-line base-indent)
@@ -2403,7 +2420,8 @@
 ;; Convert YAY value to Scheme string representation
 (define (yay->scheme-string value)
   (cond
-   ((eq? value 'null) "'null")
+   ((yay-undefined? value) "yay-undefined")
+   ((yay-null? value) "yay-null")
    ((eq? value #t) "#t")
    ((eq? value #f) "#f")
    ((my-nan? value) "+nan.0")
@@ -2505,8 +2523,10 @@
 
 (define (yay-equal? a b)
   (cond
+   ;; Both undefined
+   ((and (yay-undefined? a) (yay-undefined? b)) #t)
    ;; Both null
-   ((and (eq? a 'null) (eq? b 'null)) #t)
+   ((and (yay-null? a) (yay-null? b)) #t)
    ;; Both booleans
    ((and (boolean? a) (boolean? b)) (eq? a b))
    ;; Both NaN (special case: NaN = NaN for YAY equality)

@@ -92,7 +92,7 @@
 ;; Fixture parsing using Scheme's read with preprocessing
 ;; ============================================================================
 ;; The .scm fixture format has some differences from standard Scheme:
-;; - 'null represents the null value (reads as (quote null), converted to 'null)
+;; - yay-null and yay-undefined name the two singleton record values
 ;; - Strings may contain \/ escape (preprocessed to / before read)
 ;; - Bytevectors are (bytevector 1 2 3)
 
@@ -119,11 +119,11 @@
 ;; Convert a Scheme value read from .scm fixture to YAY internal representation
 (define (fixture->yay-value v)
   (cond
-   ;; (quote null) -> 'null
+   ;; Older fixtures used (quote null).
    ((and (pair? v) (eq? (car v) 'quote) (eq? (cadr v) 'null))
-    'null)
-   ;; 'null symbol directly
-   ((eq? v 'null) 'null)
+    yay-null)
+   ((eq? v 'yay-null) yay-null)
+   ((eq? v 'yay-undefined) yay-undefined)
    ((boolean? v) v)
    ((number? v) v)
    ((string? v) v)
@@ -490,6 +490,7 @@
            "symbol-item-property-sibling-item"
            "symbol-item-property-sibling-property"
            "symbol-item"
+           "symbol-named-keyword"
            "symbol-nested-item-sibling"
            "symbol-property-sibling-property"
            "symbol-property"
@@ -499,6 +500,12 @@
            "symbol-root"
            "symbol-spaces"
            "symbol-unicode"
+           "undefined-as-key"
+           "undefined-inline"
+           "undefined-item"
+           "undefined-property"
+           "undefined-root"
+           "undefined-tagged"
            "array-item-doublequote-then-comment"
            "array-item-inline-array-then-comment"
            "array-item-inline-bytes-then-comment"
@@ -668,6 +675,9 @@
            "symbol-prefix-over-symbol"
            "symbol-root-then-root-symbol"
            "symbol-then-text"
+           "undefined-capital"
+           "undefined-glued"
+           "undefined-negative"
            "bytearray-inline-invalid-space-after-open"
            "bytearray-inline-in-array-space-after-open"
            "bytearray-inline-in-object-space-after-open"
