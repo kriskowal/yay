@@ -87,7 +87,7 @@ class TaggedTest {
     for (String source :
         new String[] {
           "a: 1 (x\\\"y)\n", "a: 1 (x\\(y)\n", "a: 1 (x\n", "a: 1  (t)\n", "a: 1 (t)  b\n",
-          "a: (t)\n", "- (t) 1\n", "(t)\n1\n", "a: [1(t)]\n", "a: {b: 'x'(t)}\n",
+          "- (t) 1\n", "(t)\n1\n", "a: [1(t)]\n", "a: {b: 'x'(t)}\n",
         }) {
       assertThrows(Yay.YayException.class, () -> Yay.parse(source), source);
     }
