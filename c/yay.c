@@ -3009,17 +3009,15 @@ static int check_comment_spacing(parse_ctx_t *ctx, const char *s, size_t hash,
     return 1;
 }
 
-/* Strip an inline comment from a value, in place. A comment after a value
- * takes two spaces before its "#"; one space is refused, and then this
- * returns 0 with ctx->error set. */
-static int strip_inline_comment(parse_ctx_t *ctx, char *s, int line_num,
-                                int col) {
+/* The index of the "#" that begins an inline comment in s, outside quotes,
+ * tags and references, or -1 when s has none. */
+static int find_inline_comment(const char *s) {
     int in_double = 0;
     int in_single = 0;
     int in_tag = 0;
     int escape = 0;
     
-    for (char *p = s; *p; p++) {
+    for (const char *p = s; *p; p++) {
         if (escape) {
             escape = 0;
             continue;
@@ -3041,16 +3039,26 @@ static int strip_inline_comment(parse_ctx_t *ctx, char *s, int line_num,
         } else if (*p == '\'' && !in_double) {
             in_single = !in_single;
         } else if (*p == '#' && !in_double && !in_single) {
-            if (!check_comment_spacing(ctx, s, (size_t)(p - s), line_num, col)) {
-                return 0;
-            }
-            /* Trim trailing whitespace before comment */
-            char *end = p;
-            while (end > s && *(end-1) == ' ') end--;
-            *end = '\0';
-            return 1;
+            return (int)(p - s);
         }
     }
+    return -1;
+}
+
+/* Strip an inline comment from a value, in place. A comment after a value
+ * takes two spaces before its "#"; one space is refused, and then this
+ * returns 0 with ctx->error set. */
+static int strip_inline_comment(parse_ctx_t *ctx, char *s, int line_num,
+                                int col) {
+    int hash = find_inline_comment(s);
+    if (hash < 0) return 1;
+    if (!check_comment_spacing(ctx, s, (size_t)hash, line_num, col)) {
+        return 0;
+    }
+    /* Trim trailing whitespace before comment */
+    char *end = s + hash;
+    while (end > s && *(end-1) == ' ') end--;
+    *end = '\0';
     return 1;
 }
 
