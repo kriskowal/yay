@@ -4,8 +4,7 @@ Test harness for the YAY parser.
 
 Runs against all .yay fixture files and compares with expected .py output.
 Runs against all .nay fixture files and verifies errors are raised.
-Then runs the tagged value and reference suites, test_tagged.py and
-test_references.py.
+Then runs the tagged value, reference and symbol suites.
 """
 
 import ast
@@ -24,11 +23,20 @@ def parse_py_value(py_content: str):
 
     The fixtures are Python literals, plus calls to bytes.fromhex("..."),
     float("inf"), float("-inf") or float("nan"), Tagged("tag", payload) and
-    Reference("uri").
+    Reference("uri") and Symbol("name").
     Nothing else is evaluated.
     """
 
     def evaluate(node):
+        if (
+            isinstance(node, ast.Call)
+            and ast.unparse(node.func) == "Symbol"
+            and len(node.args) == 1
+            and not node.keywords
+        ):
+            name = ast.literal_eval(node.args[0])
+            if isinstance(name, str):
+                return yay.Symbol(name)
         if (
             isinstance(node, ast.Call)
             and ast.unparse(node.func) == "Tagged"
@@ -332,11 +340,12 @@ def run_port_errors(verbose: bool = False) -> tuple[int, int, list]:
 
 
 def run_suites(verbose=False):
-    """Run the unittest suites beside this runner: tagged values, references."""
+    """Run the unittest suites beside this runner."""
     import io
     import unittest
 
     import test_references
+    import test_symbols
     import test_tagged
 
     loader = unittest.defaultTestLoader
@@ -344,6 +353,7 @@ def run_suites(verbose=False):
         [
             loader.loadTestsFromModule(test_tagged),
             loader.loadTestsFromModule(test_references),
+            loader.loadTestsFromModule(test_symbols),
         ]
     )
     stream = sys.stdout if verbose else io.StringIO()
@@ -415,8 +425,8 @@ def main():
         p_errors = p_errors + q_errors
         print(f"  {p_passed} passed, {p_failed} failed")
 
-        # Run the tagged value and reference suites
-        print("\nSuites (test_tagged.py, test_references.py):")
+        # Run the model and writer suites
+        print("\nSuites (tagged, references, symbols):")
         s_passed, s_failed, s_errors = run_suites(args.verbose)
         print(f"  {s_passed} passed, {s_failed} failed")
 

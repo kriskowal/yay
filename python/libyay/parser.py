@@ -7,6 +7,7 @@ from typing import Any, TextIO
 from .lexer import SCALAR_KINDS, Lexer, Token, trailing_text_error
 from .errors import YaySyntaxError
 from .reference import mask_references
+from .symbol import Symbol
 from .tagged import Tagged
 
 # The deepest inline arrays and objects may nest, one in another, counted
@@ -15,7 +16,7 @@ from .tagged import Tagged
 MAX_INLINE_DEPTH = 256
 
 PREFIX_WITHOUT_BLOCK = (
-    "A tag before a value needs a block below it; write the tag after an inline value"
+    "A tag before an inline value is refused; a tag alone is a symbol"
 )
 
 
@@ -271,6 +272,13 @@ class Parser:
             tags.append(self.advance().value)
         return tags
 
+    def after_tag_run(self) -> tuple[int, Token]:
+        """Return the offset and token after the TAG run at the cursor."""
+        offset = 0
+        while self.peek(offset).kind == "TAG":
+            offset += 1
+        return offset, self.peek(offset)
+
     @staticmethod
     def wrap_prefix(tags: list[str], value: Any) -> Any:
         """Wrap a block in a prefix's tags, outermost first."""
@@ -328,7 +336,22 @@ class Parser:
             return None
 
         if self.peek().kind == "TAG":
-            result = self.parse_root_prefix()
+            first = self.peek()
+            offset, after = self.after_tag_run()
+            if after.kind == "COLON":
+                raise YaySyntaxError("A key is a string", first.line, first.col)
+            if after.kind == "NEWLINE":
+                following = self.peek(offset + 1)
+                if following.kind == "INDENT":
+                    following = self.peek(offset + 2)
+                if following.kind == "EOF":
+                    result = self.parse_inline_value()
+                else:
+                    result = self.parse_root_prefix()
+            elif after.kind == "EOF":
+                result = self.parse_inline_value()
+            else:
+                raise YaySyntaxError(PREFIX_WITHOUT_BLOCK, first.line, first.col)
         else:
             result = self.parse_value(0)
 
@@ -362,6 +385,7 @@ class Parser:
             "STRING",
             "BYTES",
             "REFERENCE",
+            "TAG",
             "LBRACKET",
             "LBRACE",
         ):
@@ -530,6 +554,10 @@ class Parser:
             self.advance()
             return token.value
 
+        if token.kind == "TAG":
+            self.advance()
+            return Symbol(token.value)
+
         if token.kind == "LBRACKET":
             return self.parse_inline_array()
 
@@ -619,6 +647,14 @@ class Parser:
 
         # A tagged block, below or, for a block string or block bytes, here
         if token.kind == "TAG":
+            offset, after = self.after_tag_run()
+            if after.kind == "NEWLINE":
+                indent_token = self.peek(offset + 1)
+                if (
+                    indent_token.kind != "INDENT"
+                    or indent_token.value < item_indent
+                ):
+                    return self.parse_inline_value()
             tags = self.parse_prefix()
             first = token
             token = self.peek()
@@ -782,6 +818,19 @@ class Parser:
 
         # A tagged block
         if token.kind == "TAG" and prefix is None:
+            offset, after = self.after_tag_run()
+            if after.kind == "NEWLINE":
+                indent_token = self.peek(offset + 1)
+                next_token = self.peek(offset + 2)
+                if (
+                    indent_token.kind != "INDENT"
+                    or indent_token.value < key_indent
+                    or (
+                        indent_token.value == key_indent
+                        and next_token.kind != "DASH"
+                    )
+                ):
+                    return self.parse_inline_value()
             tags = self.parse_prefix()
             prefix = token
             token = self.peek()
@@ -937,6 +986,8 @@ class Parser:
 
             # Nothing else may stand indented under the property, and an
             # unexpected indent is at its line's first column
+            if prefix and next_token.kind == "TAG":
+                raise prefix_without_block()
             raise YaySyntaxError("Unexpected indent", next_token.line, 1)
 
         if token.kind == "IDENT":

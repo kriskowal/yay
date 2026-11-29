@@ -745,7 +745,13 @@ class Lexer:
         comment begins."""
         start_line = self.line
         start_col = self.col
-        if self.pos > 0 and self.source[self.pos - 1] != "\n":
+        line_start = self.source.rfind("\n", 0, self.pos) + 1
+        at_content_line_start = not self.source[line_start : self.pos].strip(" ")
+        if (
+            self.pos > 0
+            and self.source[self.pos - 1] not in "\n["
+            and not at_content_line_start
+        ):
             if self.source[self.pos - 1] != " ":
                 raise self.error("Expected one space before a tag")
             if self.pos > 1 and self.source[self.pos - 2] == " ":
@@ -819,7 +825,15 @@ class Lexer:
         after = self.peek()
         if after == "(":
             raise self.error("Expected one space before a tag")
-        if after not in ("", "\n", ",", "]", "}", " "):
+        if after not in ("", "\n", ":", ",", "]", "}", " "):
+            if self._last_token is not None and self._last_token.kind in (
+                "INDENT",
+                "LBRACKET",
+                "COLON",
+                "DASH",
+                "COMMA",
+            ):
+                raise self.error("Unexpected text after a tag")
             raise self.error(f'Unexpected character "{after}"')
         if after == " " and self.peek(1) == " " and self.peek(2) not in ("#", "("):
             raise self.error('Unexpected space after ")"')

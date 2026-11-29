@@ -104,15 +104,10 @@ class Parse(unittest.TestCase):
 
     def test_refused(self):
         for bad in (
-            "(t)\n",
             "(t) 1\n",
             "(t)\n1\n",
-            "- (t)\n- 1\n",
-            "a: (t)\n",
-            "a: (t)\nb:\n  - 1\n",
             "a:\n  b: 1 (t)\n    - 1\n",
             "{a: (t) 1}\n",
-            "[(t)]\n",
             "1 (t) (u)  \n",
         ):
             with self.subTest(bad):
