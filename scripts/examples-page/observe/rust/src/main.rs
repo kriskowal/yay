@@ -32,6 +32,7 @@ fn json_str(s: &str) -> String {
 
 fn canon(v: &Value) -> String {
     match v {
+        Value::Undefined => "[\"undefined\"]".into(),
         Value::Null => "[\"null\"]".into(),
         Value::Bool(b) => format!("[\"bool\",{}]", b),
         Value::Integer(i) => format!("[\"int\",\"{}\"]", i),
@@ -54,6 +55,7 @@ fn canon(v: &Value) -> String {
             format!("[\"tag\",\"{}\",{}]", hex(tag.as_bytes()), canon(payload))
         }
         Value::Reference(r) => format!("[\"ref\",\"{}\"]", hex(r.as_str().as_bytes())),
+        Value::Symbol(name) => format!("[\"symbol\",\"{}\"]", hex(name.as_bytes())),
     }
 }
 

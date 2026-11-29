@@ -18,8 +18,9 @@ The tour introduces YAY's forms from the atomic to the complex, with one valid e
 6. [Objects](/yay/3.0.0/ref/language/06-objects/)
 7. [Tagged values](/yay/3.0.0/ref/language/07-tagged/)
 8. [References](/yay/3.0.0/ref/language/08-references/)
-9. [Symbols](/yay/3.0.0/ref/language/09-symbols/) (stub, to come)
-10. [Undefined](/yay/3.0.0/ref/language/10-undefined/) (stub, to come)
+9. [Symbols](/yay/3.0.0/ref/language/09-symbols/)
+10. [Undefined](/yay/3.0.0/ref/language/10-undefined/)
+
 
 [Errors](/yay/3.0.0/ref/errors/) follows the tour with every invalid case and the message each port reports, and [All cases](/yay/3.0.0/ref/cases/) lists every valid case by rule.
 

@@ -10,10 +10,13 @@ const dir = process.argv[2];
 
 const TAG = Symbol("tag");
 const REF = Symbol("ref");
+const SYM = Symbol("symbol");
 const tagged = (tag, value) => ({ [TAG]: tag, value });
 const reference = (uri) => ({ [REF]: uri });
+const symbol = (name) => ({ [SYM]: name });
 
 const canon = (v) => {
+  if (v === undefined) return ["undefined"];
   if (v === null) return ["null"];
   if (typeof v === "boolean") return ["bool", v];
   if (typeof v === "bigint") return ["int", v.toString()];
@@ -31,6 +34,7 @@ const canon = (v) => {
   if (Array.isArray(v)) return ["array", v.map(canon)];
   if (TAG in v) return ["tag", v[TAG], canon(v.value)];
   if (REF in v) return ["ref", v[REF]];
+  if (SYM in v) return ["symbol", v[SYM]];
   return [
     "object",
     Object.keys(v)
@@ -45,9 +49,10 @@ for (const name of fs.readdirSync(dir).sort()) {
   const src = fs.readFileSync(path.join(dir, name), "utf8");
   const base = name.slice(0, -3);
   try {
-    const value = new Function("tagged", "reference", `return (${src});`)(
+    const value = new Function("tagged", "reference", "symbol", `return (${src});`)(
       tagged,
       reference,
+      symbol,
     );
     out[base] = { value: canon(value) };
   } catch (error) {

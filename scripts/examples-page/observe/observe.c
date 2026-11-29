@@ -35,6 +35,7 @@ static void jstr(const char *s) {
 
 static void canon(const yay_value_t *v) {
     switch (v->type) {
+    case YAY_UNDEFINED: printf("[\"undefined\"]"); break;
     case YAY_NULL: printf("[\"null\"]"); break;
     case YAY_BOOL: printf("[\"bool\",%s]", v->data.boolean ? "true" : "false"); break;
     case YAY_INT:
@@ -50,6 +51,7 @@ static void canon(const yay_value_t *v) {
     }
     case YAY_STRING: printf("[\"str\","); hexstr(v->data.string); printf("]"); break;
     case YAY_REFERENCE: printf("[\"ref\","); hexstr(v->data.reference); printf("]"); break;
+    case YAY_SYMBOL: printf("[\"symbol\","); hexstr(v->data.name); printf("]"); break;
     case YAY_BYTES:
         printf("[\"bytes\",\"");
         hex(v->data.bytes.data, v->data.bytes.length);

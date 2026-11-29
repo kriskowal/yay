@@ -45,6 +45,8 @@ KINDS = [
     ("bytes", "Bytes", ("bytearray", "bytes")),
     ("arrays", "Arrays", ("array", "list", "inline")),
     ("objects", "Objects", ("object", "duplicate", "mixed", "nesting")),
+    ("symbols", "Symbols", ("symbol",)),
+    ("undefined", "Undefined", ("undefined",)),
     ("tagged", "Tagged values", ("tagged", "untagged")),
     ("references", "References", ("reference",)),
     ("document", "Documents, comments and whitespace", ()),
@@ -118,6 +120,8 @@ def plain(raw):
 # Canonical values, for comparing the JavaScript and Python fixtures.
 
 def py_canon(node):
+    if isinstance(node, ast.Name) and node.id == "UNDEFINED":
+        return ["undefined"]
     if isinstance(node, ast.Call):
         func = ast.unparse(node.func)
         args = node.args
@@ -125,6 +129,8 @@ def py_canon(node):
             return ["tag", ast.literal_eval(args[0]), py_canon(args[1])]
         if func == "Reference" and len(args) == 1:
             return ["ref", ast.literal_eval(args[0])]
+        if func == "Symbol" and len(args) == 1:
+            return ["symbol", ast.literal_eval(args[0])]
         if func == "bytes.fromhex" and len(args) == 1:
             return ["bytes", bytes.fromhex(ast.literal_eval(args[0])).hex()]
         if func == "float" and len(args) == 1:
@@ -241,6 +247,8 @@ def fixture_reading(v):
         return ["str", hexed(v[1])]
     if t == "ref":
         return ["ref", hexed(v[1])]
+    if t == "symbol":
+        return ["symbol", hexed(v[1])]
     if t == "float":
         x = float(v[1])
         return ["float", "nan" if math.isnan(x) else struct.pack(">d", x).hex()]

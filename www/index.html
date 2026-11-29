@@ -352,6 +352,11 @@ footer a:hover { color: var(--accent); }
 <h1>🎉 <span class="rainbow">YAY</span> 🎉</h1>
 <p class="subtitle">Yet Another YAML: more than JSON, less than YAML, and better for it</p>
 
+<p class="center"><strong>YAY 3.0.0 reaches data-model parity with OCapN and
+Endo passables.</strong> Explore the <a href="/yay/3.0.0/ref/">reference</a>,
+<a href="/yay/3.0.0/ref/guide/">implementation guide</a>, and
+<a href="/yay/3.0.0/examples/">full cross-port examples</a>.</p>
+
 <div class="features">
   <div class="feature">
     <h3>Ints don’t Float 🦆</h3>
@@ -937,9 +942,11 @@ echo '&lt;cafe&gt;' | yay -t yson
 
 <h2>Data Model 🤖</h2>
 
-<p>YAY defines eight value types.</p>
+<p>YAY defines twelve value types.</p>
 
 <dl class="types">
+  <dt>undefined</dt>
+  <dd>The <code>undefined</code> keyword, distinct from null</dd>
   <dt>null</dt>
   <dd>The <code>null</code> keyword</dd>
   <dt>boolean</dt>
@@ -956,12 +963,21 @@ echo '&lt;cafe&gt;' | yay -t yson
   <dd>Inline <code>[a, b]</code> or block with <code>-</code> items</dd>
   <dt>object</dt>
   <dd>Inline <code>{k: v}</code> or block with <code>key: value</code> properties</dd>
+  <dt>symbol</dt>
+  <dd>A name in parentheses, such as <code>(method-name)</code></dd>
+  <dt>tagged</dt>
+  <dd>Any value paired with a string tag</dd>
+  <dt>reference</dt>
+  <dd>A URI or IRI held as written and never dereferenced</dd>
 </dl>
 
 <h2>Scalars 🐟</h2>
 
 <pre><code><span class="c"># Null</span>
 <span class="k">null</span>
+
+<span class="c"># Undefined (distinct from null)</span>
+<span class="k">undefined</span>
 
 <span class="c"># Booleans</span>
 <span class="k">true</span>

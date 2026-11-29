@@ -21,6 +21,8 @@ def h(s):
 
 
 def canon(v):
+    if v is libyay.UNDEFINED:
+        return ["undefined"]
     if v is None:
         return ["null"]
     if isinstance(v, bool):
@@ -43,6 +45,8 @@ def canon(v):
         return ["tag", h(v.tag), canon(v.payload)]
     if isinstance(v, libyay.Reference):
         return ["ref", h(v.uri)]
+    if isinstance(v, libyay.Symbol):
+        return ["symbol", h(v.name)]
     return ["unknown", repr(v)]
 
 

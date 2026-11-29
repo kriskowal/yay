@@ -20,8 +20,8 @@ Then copy `dist/` to `public/yay/3.0.0/ref/` in the kriskowal.com repository.
 The language tour introduces each syntactic form once, with one valid case.
 The errors page and the "All cases" appendix cite every other case, so the
 check still finds the whole corpus cited. The symbols and `undefined` pages
-are generated stubs until their corpus cases land; rerunning `gen.py` then
-fills them (add their forms to `TOUR` in `gen.py`).
+are generated from their 3.0.0 corpus cases, one positive example per
+distinct form.
 
 The site is unlisted: every page carries `noindex`, there is no sitemap (no
 `site` in `astro.config.mjs`), and Pagefind search is off. Astro's telemetry

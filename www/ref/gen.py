@@ -169,18 +169,29 @@ TOUR = [
      "a resource; nothing dereferences it.",
      [("Reference", "reference-root", "A URI between angle brackets."),
       ("IRI", "reference-iri", "Non-ASCII text stays as written.")]),
+    ("symbols", "Symbols",
+     "A symbol is a name distinguished from a string by type. Parentheses hold its "
+     "name wherever there is no payload for them to tag.",
+     [("Root symbol", "symbol-root", "A parenthesized name at the root is a symbol."),
+      ("Empty symbol", "symbol-empty", "Empty parentheses hold the empty symbol name."),
+      ("Escaped symbol", "symbol-escaped", "Symbol names use the tag escape rules."),
+      ("Property value", "symbol-property", "A property may hold a symbol."),
+      ("Array item", "symbol-item", "A block-array item may be a symbol."),
+      ("Inline array", "symbol-inline-array", "Symbols may appear in inline arrays."),
+      ("Inline object", "symbol-inline-object", "Symbols may appear as object values."),
+      ("Tagged symbol", "symbol-root-tagged", "A symbol may itself carry a suffix tag.")]),
+    ("undefined", "Undefined",
+     "The keyword `undefined` is absence distinct from `null`. It is a value, so an "
+     "object member holding it remains present.",
+     [("Root", "undefined-root", "At the root, the keyword is the undefined value."),
+      ("Property value", "undefined-property", "An object member may hold undefined."),
+      ("Array item", "undefined-item", "A block-array item may be undefined."),
+      ("Inline", "undefined-inline", "Undefined may appear in inline containers."),
+      ("Tagged", "undefined-tagged", "Undefined may carry a tag like any value."),
+      ("String key", "undefined-as-key", "Before a colon, `undefined` remains a string key.")]),
 ]
 
-STUBS = [
-    ("symbols", "Symbols",
-     "Symbols are coming to YAY 3.0.0, and their ports are being made now. When they "
-     "land with their corpus cases, rerunning <code>www/ref/gen.py</code> writes this "
-     "page from them, one case per form."),
-    ("undefined", "Undefined",
-     "<code>undefined</code> is coming to YAY 3.0.0, and its ports are being made now. "
-     "When it lands with its corpus cases, rerunning <code>www/ref/gen.py</code> writes "
-     "this page from them."),
-]
+STUBS = []
 
 
 def md_inline(s):
@@ -655,8 +666,42 @@ The whole language at a glance:
     page("index.md", f"YAY {VERSION} reference", f"The YAY {VERSION} reference.", body, "Overview")
 
 
+def gen_guide():
+    body = """
+This implementation guide complements the [language reference](/yay/3.0.0/ref/)
+and the repository's complete [`GUIDE.md`](https://github.com/kriskowal/yay/blob/main/GUIDE.md).
+All seven ports share the corpus, exact refusal messages, and these twelve
+value kinds.
+
+| YAY value | Rust | JavaScript | Python | Go | C | Java | Scheme |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| undefined | `Value::Undefined` | `undefined` | `UNDEFINED` | `yay.Undefined{}` | `YAY_UNDEFINED` | `Undefined.INSTANCE` | `yay-undefined` |
+| null | `None` | `null` | `None` | `nil` | `YAY_NULL` | `null` | `yay-null` |
+| symbol | `Value::Symbol` | frozen symbol record | `Symbol` | `yay.Symbol` | `YAY_SYMBOL` | `Symbol` | native symbol |
+| tagged | `Value::Tagged` | frozen tagged record | `Tagged` | `yay.Tagged` | `YAY_TAGGED` | `Tagged` | `tagged` record |
+| reference | `Value::Reference` | caller-decoded value | `Reference` | `yay.Reference` | `YAY_REFERENCE` | `Reference` | `reference` record |
+
+The other kinds are booleans, arbitrary-precision integers, binary64 floats,
+Unicode-scalar strings, byte arrays, arrays, and string-keyed objects. Writers
+must refuse lone surrogates or invalid UTF-8 at every construction and
+transcoding boundary.
+
+## Release checks
+
+- Run each port's suite against the same corpus commit.
+- Run `scripts/check-missing.sh` so every valid case has one expected value
+  per port and every invalid case has its exact error ledger.
+- Keep generator output byte-identical after regeneration.
+- Use YSON for lossless JSON-shaped interchange; plain JSON cannot carry every
+  YAY value kind.
+"""
+    page("guide.md", "Implementation guide", "Implementing all twelve YAY 3.0.0 value kinds.", body,
+         "Implementation guide")
+
+
 SIDEBAR = [
     {"label": "Overview", "link": "/"},
+    {"label": "Implementation guide", "link": "/guide/"},
     {"label": "The language", "items": [
         {"label": f"{n}. {t}", "link": f"/language/{n:02d}-{s}/"} for n, (s, t, *_x) in enumerate(TOUR, 1)] + [
         {"label": f"{i}. {t} (stub)", "link": f"/language/{i:02d}-{s}/"}
@@ -733,6 +778,7 @@ def main():
         sys.exit(check(a.check))
     shutil.rmtree(DOCS, ignore_errors=True)
     gen_index()
+    gen_guide()
     gen_tour()
     gen_errors()
     gen_cases()

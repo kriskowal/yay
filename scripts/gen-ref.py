@@ -74,18 +74,15 @@ SECTIONS = [
     ("references", "References", ["reference"], ["References"],
      "A reference holds a URI or IRI as written. It designates; nothing "
      "dereferences it."),
+    ("symbols", "Symbols", ["symbol"], ["Tagged Values"],
+     "A symbol is a name distinguished from a string by type, written in "
+     "parentheses wherever there is no payload for them to tag."),
+    ("undefined", "Undefined", ["undefined"], ["Undefined"],
+     "The keyword <code>undefined</code> is absence distinct from null."),
     ("equality", "Equality and ordering", ["duplicate"], ["Data Model"],
      "The data model below says when two values are equal. Equality matters "
      "in the language itself in one place: an object may not repeat a key."),
 ]
-
-SYMBOL_STUB = (
-    "<p class=\"stub\"><strong>Stub.</strong> Symbols are coming to "
-    "YAY 3.0.0 and are not in this reference yet. The design is "
-    "<code>doc/design/symbols.md</code> on the <code>tower/symbols</code> "
-    "branch. When symbols land with their test cases, rerunning "
-    "<code>scripts/gen-ref.py</code> writes this section from them.</p>"
-)
 
 TRANSCODES = [
     ("meh", "MEH", "meh",
@@ -376,7 +373,7 @@ def gen_language(out):
     for n in nays:
         by.setdefault(section_of(n), ([], []))[1].append(n)
     toc = "".join(f'<li><a href="#{a}">{esc(t)}</a></li>' for a, t, *_ in SECTIONS)
-    toc += '<li><a href="#symbols">Symbols (stub)</a></li><li><a href="#errors">Errors</a></li>'
+    toc += '<li><a href="#errors">Errors</a></li>'
     if "other" in by:
         toc += '<li><a href="#other">Other cases</a></li>'
     body = [f"<h1>YAY {VERSION}: the language</h1>",
@@ -402,7 +399,6 @@ def gen_language(out):
         if bad:
             body.append(f"<h3>Invalid ({len(bad)})</h3>")
             body += [nay_case(n) for n in bad]
-    body.append('<h2 id="symbols">Symbols</h2>' + SYMBOL_STUB)
     body.append('<h2 id="errors">Errors</h2>'
                 "<p>Every port reports the same message for an invalid document: what "
                 "is wrong, then <code>at LINE:COLUMN of &lt;FILE&gt;</code>, counting both "
@@ -512,7 +508,9 @@ API = {
     "java": ("java/src/main/java/com/kriskowal/yay/", "com.kriskowal:yay (Maven)",
              lambda: decls("java/src/main/java/com/kriskowal/yay/Yay.java", r"^ {0,4}public ", ("*", "/**", "//"))
              + decls("java/src/main/java/com/kriskowal/yay/Tagged.java", r"^    public |^public ", ("*", "/**", "//"))
-             + decls("java/src/main/java/com/kriskowal/yay/Reference.java", r"^    public |^public ", ("*", "/**", "//"))),
+             + decls("java/src/main/java/com/kriskowal/yay/Reference.java", r"^    public |^public ", ("*", "/**", "//"))
+             + decls("java/src/main/java/com/kriskowal/yay/Symbol.java", r"^    public |^public ", ("*", "/**", "//"))
+             + decls("java/src/main/java/com/kriskowal/yay/Undefined.java", r"^    public |^public ", ("*", "/**", "//"))),
     "scheme": ("scm/yay.scm", "scm/yay.scm, an R7RS library",
                lambda: decls("scm/yay.scm", r"\(export |^\s*\(define \((parse-yay|yay->scheme-string)\b", (";",))),
 }

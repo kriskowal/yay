@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const root = path.resolve(process.argv[2]);
-const { parseYay, reference, isTagged, isReference } = await import(
+const { parseYay, reference, isTagged, isReference, isSymbol } = await import(
   path.join(root, "js/libyay/yay.js")
 );
 
@@ -21,14 +21,17 @@ const f64 = (v) => {
 };
 
 const canon = (v) => {
+  if (v === undefined) return ["undefined"];
   if (v === null) return ["null"];
   if (typeof v === "boolean") return ["bool", v];
   if (typeof v === "bigint") return ["int", v.toString()];
   if (typeof v === "number") return ["float", f64(v)];
   if (typeof v === "string") return ["str", hex(v)];
-  if (v instanceof Uint8Array) return ["bytes", Buffer.from(v).toString("hex")];
+  if (v instanceof Uint8Array)
+    return ["bytes", Buffer.from(v).toString("hex")];
   if (Array.isArray(v)) return ["array", v.map(canon)];
   if (isReference(v)) return ["ref", hex(v.reference)];
+  if (isSymbol(v)) return ["symbol", hex(v[Symbol.toStringTag])];
   if (isTagged(v)) return ["tag", hex(v[Symbol.toStringTag]), canon(v.payload)];
   return ["object", Object.keys(v).map((k) => [hex(k), canon(v[k])])];
 };
@@ -44,12 +47,21 @@ const decodeUtf8 = (bytes) => {
     let c;
     let n;
     if (b < 0x80) [c, n] = [b, 1];
-    else if (b >= 0xc0 && b < 0xe0 && cont(1)) [c, n] = [((b & 0x1f) << 6) | (bytes[i + 1] & 0x3f), 2];
+    else if (b >= 0xc0 && b < 0xe0 && cont(1))
+      [c, n] = [((b & 0x1f) << 6) | (bytes[i + 1] & 0x3f), 2];
     else if (b >= 0xe0 && b < 0xf0 && cont(1) && cont(2))
-      [c, n] = [((b & 0x0f) << 12) | ((bytes[i + 1] & 0x3f) << 6) | (bytes[i + 2] & 0x3f), 3];
+      [c, n] = [
+        ((b & 0x0f) << 12) |
+          ((bytes[i + 1] & 0x3f) << 6) |
+          (bytes[i + 2] & 0x3f),
+        3,
+      ];
     else if (b >= 0xf0 && b < 0xf8 && cont(1) && cont(2) && cont(3))
       [c, n] = [
-        ((b & 0x07) << 18) | ((bytes[i + 1] & 0x3f) << 12) | ((bytes[i + 2] & 0x3f) << 6) | (bytes[i + 3] & 0x3f),
+        ((b & 0x07) << 18) |
+          ((bytes[i + 1] & 0x3f) << 12) |
+          ((bytes[i + 2] & 0x3f) << 6) |
+          (bytes[i + 3] & 0x3f),
         4,
       ];
     else [c, n] = [b, 1];

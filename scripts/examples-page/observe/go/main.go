@@ -23,6 +23,8 @@ func h(s string) string { return hex.EncodeToString([]byte(s)) }
 
 func canon(v any) any {
 	switch x := v.(type) {
+	case yay.Undefined:
+		return []any{"undefined"}
 	case nil:
 		return []any{"null"}
 	case bool:
@@ -54,6 +56,8 @@ func canon(v any) any {
 		return []any{"tag", h(x.Tag), canon(x.Payload)}
 	case yay.Reference:
 		return []any{"ref", h(x.URI())}
+	case yay.Symbol:
+		return []any{"symbol", h(x.Name)}
 	}
 	return []any{"unknown", fmt.Sprintf("%T %v", v, v)}
 }

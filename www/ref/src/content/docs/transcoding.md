@@ -5,7 +5,7 @@ description: "YAY 3.0.0: reading and writing other formats, case by case."
 
 <p>The <code>yay</code> command reads and writes YAY as other formats. YSON and the language targets are on the <a href="/yay/3.0.0/ref/bin/">command-line page</a>; each group below is a corpus directory, case by case.</p>
 <ul class="toc"><li><a href="#meh">MEH</a></li><li><a href="#cbor">CBOR, from YAY</a></li><li><a href="#from-cbor">CBOR, to YAY</a></li><li><a href="#json">JSON</a></li><li><a href="#yaml">YAML, from YAY</a></li><li><a href="#from-yaml">YAML, to YAY</a></li><li><a href="#toml">TOML, from YAY</a></li><li><a href="#from-toml">TOML, to YAY</a></li><li><a href="#to-md">Markdown, from YAY</a></li><li><a href="#from-md">Markdown, to YAY</a></li><li><a href="#md">Markdown, loose spellings</a></li><li><a href="#nmd">Markdown that is not Mehdown</a></li></ul>
-<h2 id="meh">MEH</h2><p>MEH, short for &ldquo;Meh, close enough to YAY&rdquo;, is the lenient reading the command-line tool uses by default. Each <code>name.variant.meh</code> file is a loose spelling, and <code>name.yay</code> is the formatted YAY it becomes; <code>.error</code> files are what even MEH refuses.</p><p class="dim">66 cases in <code>test/meh/</code>.</p>
+<h2 id="meh">MEH</h2><p>MEH, short for &ldquo;Meh, close enough to YAY&rdquo;, is the lenient reading the command-line tool uses by default. Each <code>name.variant.meh</code> file is a loose spelling, and <code>name.yay</code> is the formatted YAY it becomes; <code>.error</code> files are what even MEH refuses.</p><p class="dim">67 cases in <code>test/meh/</code>.</p>
 <div class="case yay" id="meh-blank-lines"><div class="name">blank-lines</div>
 <div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/meh/blank-lines.multiple.meh" data-case="test/meh/blank-lines.multiple.meh">test/meh/blank-lines.multiple.meh</a></div><pre><code>section1:&#10;  a: 1&#10;&#10;&#10;&#10;section2:&#10;  b: 2&#10;</code></pre>
 <div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/meh/blank-lines.yay" data-case="test/meh/blank-lines.yay">test/meh/blank-lines.yay</a></div><pre><code>section1:&#10;  a: 1&#10;&#10;section2:&#10;  b: 2&#10;</code></pre>
@@ -235,6 +235,10 @@ description: "YAY 3.0.0: reading and writing other formats, case by case."
 <div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/meh/space-before-comma.extra.meh" data-case="test/meh/space-before-comma.extra.meh">test/meh/space-before-comma.extra.meh</a></div><pre><code>items: [1 , 2 , 3]&#10;</code></pre>
 <div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/meh/space-before-comma.yay" data-case="test/meh/space-before-comma.yay">test/meh/space-before-comma.yay</a></div><pre><code>items: [1, 2, 3]&#10;</code></pre>
 </div>
+<div class="case yay" id="meh-symbol-loose-tags"><div class="name">symbol-loose-tags</div>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/meh/symbol-loose-tags.loose.meh" data-case="test/meh/symbol-loose-tags.loose.meh">test/meh/symbol-loose-tags.loose.meh</a></div><pre><code>a:(s)(t)&#10;</code></pre>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/meh/symbol-loose-tags.yay" data-case="test/meh/symbol-loose-tags.yay">test/meh/symbol-loose-tags.yay</a></div><pre><code>a: (s) (t)&#10;</code></pre>
+</div>
 <div class="case yay" id="meh-tagged-block-tags"><div class="name">tagged-block-tags</div>
 <div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/meh/tagged-block-tags.loose.meh" data-case="test/meh/tagged-block-tags.loose.meh">test/meh/tagged-block-tags.loose.meh</a></div><pre><code>- (a)  (b)&#10;  - 1&#10;</code></pre>
 <div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/meh/tagged-block-tags.yay" data-case="test/meh/tagged-block-tags.yay">test/meh/tagged-block-tags.yay</a></div><pre><code>- (a) (b)&#10;  - 1&#10;</code></pre>
@@ -276,7 +280,7 @@ description: "YAY 3.0.0: reading and writing other formats, case by case."
 <div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/meh/uppercase-hex.uppercase.meh" data-case="test/meh/uppercase-hex.uppercase.meh">test/meh/uppercase-hex.uppercase.meh</a></div><pre><code>&lt;DEADBEEF&gt;&#10;</code></pre>
 <div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/meh/uppercase-hex.yay" data-case="test/meh/uppercase-hex.yay">test/meh/uppercase-hex.yay</a></div><pre><code>&lt;de ad be ef&gt;&#10;</code></pre>
 </div>
-<h2 id="cbor">CBOR, from YAY</h2><p>Each corpus value written as CBOR, RFC 8949: the bytes, and the same bytes in diagnostic notation.</p><p class="dim">130 cases in <code>test/cbor/</code>.</p>
+<h2 id="cbor">CBOR, from YAY</h2><p>Each corpus value written as CBOR, RFC 8949: the bytes, and the same bytes in diagnostic notation.</p><p class="dim">139 cases in <code>test/cbor/</code>.</p>
 <div class="case yay" id="cbor-array-inline-apostrophe"><div class="name">array-inline-apostrophe</div>
 <div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/cbor/array-inline-apostrophe.cbor" data-case="test/cbor/array-inline-apostrophe.cbor">test/cbor/array-inline-apostrophe.cbor</a></div><pre><code>83 73 49 27 6d 20 67 65 74 74 69 6e 67 20 62 65&#10;74 74 65 72 21 6e 4e 6f 20 79 6f 75 27 72 65 20&#10;6e 6f 74 2e 6d 49 20 66 65 65 6c 20 68 61 70 70&#10;79 21</code></pre>
 <div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/cbor/array-inline-apostrophe.diag" data-case="test/cbor/array-inline-apostrophe.diag">test/cbor/array-inline-apostrophe.diag</a></div><pre><code>[&quot;I&#x27;m getting better!&quot;, &quot;No you&#x27;re not.&quot;, &quot;I feel happy!&quot;]&#10;</code></pre>
@@ -392,6 +396,22 @@ description: "YAY 3.0.0: reading and writing other formats, case by case."
 <div class="case yay" id="cbor-bytearray-inline-named"><div class="name">bytearray-inline-named</div>
 <div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/cbor/bytearray-inline-named.cbor" data-case="test/cbor/bytearray-inline-named.cbor">test/cbor/bytearray-inline-named.cbor</a></div><pre><code>a1 64 64 61 74 61 48 b0 b5 c0 ff ee fa ca de</code></pre>
 <div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/cbor/bytearray-inline-named.diag" data-case="test/cbor/bytearray-inline-named.diag">test/cbor/bytearray-inline-named.diag</a></div><pre><code>{&#10;  &quot;data&quot;: h&#x27;b0b5c0ffeefacade&#x27;&#10;}&#10;</code></pre>
+</div>
+<div class="case yay" id="cbor-cbor-bignum-2-200"><div class="name">cbor-bignum-2-200</div>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/cbor/cbor-bignum-2-200.cbor" data-case="test/cbor/cbor-bignum-2-200.cbor">test/cbor/cbor-bignum-2-200.cbor</a></div><pre><code>c2 58 1a 01 00 00 00 00 00 00 00 00 00 00 00 00&#10;00 00 00 00 00 00 00 00 00 00 00 00 00</code></pre>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/cbor/cbor-bignum-2-200.diag" data-case="test/cbor/cbor-bignum-2-200.diag">test/cbor/cbor-bignum-2-200.diag</a></div><pre><code>2(h&#x27;0100000000000000000000000000000000000000000000000000&#x27;)&#10;</code></pre>
+</div>
+<div class="case yay" id="cbor-cbor-bignum-2-64"><div class="name">cbor-bignum-2-64</div>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/cbor/cbor-bignum-2-64.cbor" data-case="test/cbor/cbor-bignum-2-64.cbor">test/cbor/cbor-bignum-2-64.cbor</a></div><pre><code>c2 49 01 00 00 00 00 00 00 00 00</code></pre>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/cbor/cbor-bignum-2-64.diag" data-case="test/cbor/cbor-bignum-2-64.diag">test/cbor/cbor-bignum-2-64.diag</a></div><pre><code>2(h&#x27;010000000000000000&#x27;)&#10;</code></pre>
+</div>
+<div class="case yay" id="cbor-cbor-bignum-negative-2-200"><div class="name">cbor-bignum-negative-2-200</div>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/cbor/cbor-bignum-negative-2-200.cbor" data-case="test/cbor/cbor-bignum-negative-2-200.cbor">test/cbor/cbor-bignum-negative-2-200.cbor</a></div><pre><code>c3 58 1a 01 00 00 00 00 00 00 00 00 00 00 00 00&#10;00 00 00 00 00 00 00 00 00 00 00 00 00</code></pre>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/cbor/cbor-bignum-negative-2-200.diag" data-case="test/cbor/cbor-bignum-negative-2-200.diag">test/cbor/cbor-bignum-negative-2-200.diag</a></div><pre><code>3(h&#x27;0100000000000000000000000000000000000000000000000000&#x27;)&#10;</code></pre>
+</div>
+<div class="case yay" id="cbor-cbor-bignum-negative-2-64"><div class="name">cbor-bignum-negative-2-64</div>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/cbor/cbor-bignum-negative-2-64.cbor" data-case="test/cbor/cbor-bignum-negative-2-64.cbor">test/cbor/cbor-bignum-negative-2-64.cbor</a></div><pre><code>c3 49 01 00 00 00 00 00 00 00 00</code></pre>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/cbor/cbor-bignum-negative-2-64.diag" data-case="test/cbor/cbor-bignum-negative-2-64.diag">test/cbor/cbor-bignum-negative-2-64.diag</a></div><pre><code>3(h&#x27;010000000000000000&#x27;)&#10;</code></pre>
 </div>
 <div class="case yay" id="cbor-integer-big"><div class="name">integer-big</div>
 <div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/cbor/integer-big.cbor" data-case="test/cbor/integer-big.cbor">test/cbor/integer-big.cbor</a></div><pre><code>1a 00 84 5f ed</code></pre>
@@ -793,11 +813,31 @@ description: "YAY 3.0.0: reading and writing other formats, case by case."
 <div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/cbor/string-multiline-concat.cbor" data-case="test/cbor/string-multiline-concat.cbor">test/cbor/string-multiline-concat.cbor</a></div><pre><code>a1 6a 63 6f 6e 66 65 73 73 69 6f 6e 78 1f 49 27&#10;6d 20 6e 6f 74 20 64 65 61 64 20 79 65 74 2e 20&#10;49 20 66 65 65 6c 20 68 61 70 70 79 21</code></pre>
 <div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/cbor/string-multiline-concat.diag" data-case="test/cbor/string-multiline-concat.diag">test/cbor/string-multiline-concat.diag</a></div><pre><code>{&#10;  &quot;confession&quot;: &quot;I&#x27;m not dead yet. I feel happy!&quot;&#10;}&#10;</code></pre>
 </div>
+<div class="case yay" id="cbor-symbol-empty"><div class="name">symbol-empty</div>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/cbor/symbol-empty.cbor" data-case="test/cbor/symbol-empty.cbor">test/cbor/symbol-empty.cbor</a></div><pre><code>d9 01 18 60</code></pre>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/cbor/symbol-empty.diag" data-case="test/cbor/symbol-empty.diag">test/cbor/symbol-empty.diag</a></div><pre><code>280(&quot;&quot;)&#10;</code></pre>
+</div>
+<div class="case yay" id="cbor-symbol-item-last-line"><div class="name">symbol-item-last-line</div>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/cbor/symbol-item-last-line.cbor" data-case="test/cbor/symbol-item-last-line.cbor">test/cbor/symbol-item-last-line.cbor</a></div><pre><code>82 01 d9 01 18 63 72 67 62</code></pre>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/cbor/symbol-item-last-line.diag" data-case="test/cbor/symbol-item-last-line.diag">test/cbor/symbol-item-last-line.diag</a></div><pre><code>[1, 280(&quot;rgb&quot;)]&#10;</code></pre>
+</div>
+<div class="case yay" id="cbor-symbol-property"><div class="name">symbol-property</div>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/cbor/symbol-property.cbor" data-case="test/cbor/symbol-property.cbor">test/cbor/symbol-property.cbor</a></div><pre><code>a1 64 74 79 70 65 d9 01 18 64 6c 69 73 74</code></pre>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/cbor/symbol-property.diag" data-case="test/cbor/symbol-property.diag">test/cbor/symbol-property.diag</a></div><pre><code>{&quot;type&quot;: 280(&quot;list&quot;)}&#10;</code></pre>
+</div>
+<div class="case yay" id="cbor-symbol-root"><div class="name">symbol-root</div>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/cbor/symbol-root.cbor" data-case="test/cbor/symbol-root.cbor">test/cbor/symbol-root.cbor</a></div><pre><code>d9 01 18 6b 6d 65 74 68 6f 64 2d 6e 61 6d 65</code></pre>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/cbor/symbol-root.diag" data-case="test/cbor/symbol-root.diag">test/cbor/symbol-root.diag</a></div><pre><code>280(&quot;method-name&quot;)&#10;</code></pre>
+</div>
+<div class="case yay" id="cbor-undefined-root"><div class="name">undefined-root</div>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/cbor/undefined-root.cbor" data-case="test/cbor/undefined-root.cbor">test/cbor/undefined-root.cbor</a></div><pre><code>f7</code></pre>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/cbor/undefined-root.diag" data-case="test/cbor/undefined-root.diag">test/cbor/undefined-root.diag</a></div><pre><code>undefined&#10;</code></pre>
+</div>
 <div class="case yay" id="cbor-whitespace-leading-lines"><div class="name">whitespace-leading-lines</div>
 <div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/cbor/whitespace-leading-lines.cbor" data-case="test/cbor/whitespace-leading-lines.cbor">test/cbor/whitespace-leading-lines.cbor</a></div><pre><code>&#10;</code></pre>
 <div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/cbor/whitespace-leading-lines.diag" data-case="test/cbor/whitespace-leading-lines.diag">test/cbor/whitespace-leading-lines.diag</a></div><pre><code>10&#10;</code></pre>
 </div>
-<h2 id="from-cbor">CBOR, to YAY</h2><p>CBOR read back as YAY, and the CBOR that has no YAY value.</p><p class="dim">10 cases in <code>test/from-cbor/</code>.</p>
+<h2 id="from-cbor">CBOR, to YAY</h2><p>CBOR read back as YAY, and the CBOR that has no YAY value.</p><p class="dim">22 cases in <code>test/from-cbor/</code>.</p>
 <div class="case yay" id="from-cbor-array"><div class="name">array</div>
 <div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/from-cbor/array.cbor" data-case="test/from-cbor/array.cbor">test/from-cbor/array.cbor</a></div><pre><code>83 01 02 03</code></pre>
 <div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/from-cbor/array.diag" data-case="test/from-cbor/array.diag">test/from-cbor/array.diag</a></div><pre><code>[1, 2, 3]&#10;</code></pre>
@@ -813,10 +853,34 @@ description: "YAY 3.0.0: reading and writing other formats, case by case."
 <div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/from-cbor/bytes.diag" data-case="test/from-cbor/bytes.diag">test/from-cbor/bytes.diag</a></div><pre><code>h&#x27;68656c6c6f&#x27;&#10;</code></pre>
 <div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/from-cbor/bytes.yay" data-case="test/from-cbor/bytes.yay">test/from-cbor/bytes.yay</a></div><pre><code>&lt;68656c6c6f&gt;&#10;</code></pre>
 </div>
+<div class="case yay" id="from-cbor-cbor-bignum-2-200"><div class="name">cbor-bignum-2-200</div>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/from-cbor/cbor-bignum-2-200.cbor" data-case="test/from-cbor/cbor-bignum-2-200.cbor">test/from-cbor/cbor-bignum-2-200.cbor</a></div><pre><code>c2 58 1a 01 00 00 00 00 00 00 00 00 00 00 00 00&#10;00 00 00 00 00 00 00 00 00 00 00 00 00</code></pre>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/from-cbor/cbor-bignum-2-200.diag" data-case="test/from-cbor/cbor-bignum-2-200.diag">test/from-cbor/cbor-bignum-2-200.diag</a></div><pre><code>2(h&#x27;0100000000000000000000000000000000000000000000000000&#x27;)&#10;</code></pre>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/from-cbor/cbor-bignum-2-200.yay" data-case="test/from-cbor/cbor-bignum-2-200.yay">test/from-cbor/cbor-bignum-2-200.yay</a></div><pre><code>1606938044258990275541962092341162602522202993782792835301376&#10;</code></pre>
+</div>
+<div class="case yay" id="from-cbor-cbor-bignum-2-64"><div class="name">cbor-bignum-2-64</div>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/from-cbor/cbor-bignum-2-64.cbor" data-case="test/from-cbor/cbor-bignum-2-64.cbor">test/from-cbor/cbor-bignum-2-64.cbor</a></div><pre><code>c2 49 01 00 00 00 00 00 00 00 00</code></pre>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/from-cbor/cbor-bignum-2-64.diag" data-case="test/from-cbor/cbor-bignum-2-64.diag">test/from-cbor/cbor-bignum-2-64.diag</a></div><pre><code>2(h&#x27;010000000000000000&#x27;)&#10;</code></pre>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/from-cbor/cbor-bignum-2-64.yay" data-case="test/from-cbor/cbor-bignum-2-64.yay">test/from-cbor/cbor-bignum-2-64.yay</a></div><pre><code>18446744073709551616&#10;</code></pre>
+</div>
+<div class="case yay" id="from-cbor-cbor-bignum-negative-2-200"><div class="name">cbor-bignum-negative-2-200</div>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/from-cbor/cbor-bignum-negative-2-200.cbor" data-case="test/from-cbor/cbor-bignum-negative-2-200.cbor">test/from-cbor/cbor-bignum-negative-2-200.cbor</a></div><pre><code>c3 58 1a 01 00 00 00 00 00 00 00 00 00 00 00 00&#10;00 00 00 00 00 00 00 00 00 00 00 00 00</code></pre>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/from-cbor/cbor-bignum-negative-2-200.diag" data-case="test/from-cbor/cbor-bignum-negative-2-200.diag">test/from-cbor/cbor-bignum-negative-2-200.diag</a></div><pre><code>3(h&#x27;0100000000000000000000000000000000000000000000000000&#x27;)&#10;</code></pre>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/from-cbor/cbor-bignum-negative-2-200.yay" data-case="test/from-cbor/cbor-bignum-negative-2-200.yay">test/from-cbor/cbor-bignum-negative-2-200.yay</a></div><pre><code>-1606938044258990275541962092341162602522202993782792835301377&#10;</code></pre>
+</div>
+<div class="case yay" id="from-cbor-cbor-bignum-negative-2-64"><div class="name">cbor-bignum-negative-2-64</div>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/from-cbor/cbor-bignum-negative-2-64.cbor" data-case="test/from-cbor/cbor-bignum-negative-2-64.cbor">test/from-cbor/cbor-bignum-negative-2-64.cbor</a></div><pre><code>c3 49 01 00 00 00 00 00 00 00 00</code></pre>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/from-cbor/cbor-bignum-negative-2-64.diag" data-case="test/from-cbor/cbor-bignum-negative-2-64.diag">test/from-cbor/cbor-bignum-negative-2-64.diag</a></div><pre><code>3(h&#x27;010000000000000000&#x27;)&#10;</code></pre>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/from-cbor/cbor-bignum-negative-2-64.yay" data-case="test/from-cbor/cbor-bignum-negative-2-64.yay">test/from-cbor/cbor-bignum-negative-2-64.yay</a></div><pre><code>-18446744073709551617&#10;</code></pre>
+</div>
 <div class="case yay" id="from-cbor-empty-collections"><div class="name">empty-collections</div>
 <div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/from-cbor/empty-collections.cbor" data-case="test/from-cbor/empty-collections.cbor">test/from-cbor/empty-collections.cbor</a></div><pre><code>a2 6b 65 6d 70 74 79 5f 61 72 72 61 79 80 6c 65&#10;6d 70 74 79 5f 6f 62 6a 65 63 74 a0</code></pre>
 <div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/from-cbor/empty-collections.diag" data-case="test/from-cbor/empty-collections.diag">test/from-cbor/empty-collections.diag</a></div><pre><code>{&#10;  &quot;empty_array&quot;: [],&#10;  &quot;empty_object&quot;: {}&#10;}&#10;</code></pre>
 <div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/from-cbor/empty-collections.yay" data-case="test/from-cbor/empty-collections.yay">test/from-cbor/empty-collections.yay</a></div><pre><code>empty_array: []&#10;empty_object: {}&#10;</code></pre>
+</div>
+<div class="case nay" id="from-cbor-invalid-bignum-non-bytes"><div class="name">invalid-bignum-non-bytes</div>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/from-cbor/invalid-bignum-non-bytes.cbor" data-case="test/from-cbor/invalid-bignum-non-bytes.cbor">test/from-cbor/invalid-bignum-non-bytes.cbor</a></div><pre><code>c2 00</code></pre>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/from-cbor/invalid-bignum-non-bytes.error" data-case="test/from-cbor/invalid-bignum-non-bytes.error">test/from-cbor/invalid-bignum-non-bytes.error</a></div><pre><code>CBOR bignum tag 2 must contain a byte string&#10;</code></pre>
 </div>
 <div class="case nay" id="from-cbor-invalid-integer-key"><div class="name">invalid-integer-key</div>
 <div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/from-cbor/invalid-integer-key.cbor" data-case="test/from-cbor/invalid-integer-key.cbor">test/from-cbor/invalid-integer-key.cbor</a></div><pre><code>a1 01 02</code></pre>
@@ -844,6 +908,36 @@ description: "YAY 3.0.0: reading and writing other formats, case by case."
 <div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/from-cbor/special-floats.cbor" data-case="test/from-cbor/special-floats.cbor">test/from-cbor/special-floats.cbor</a></div><pre><code>a4 63 69 6e 66 fb 7f f0 00 00 00 00 00 00 63 6e&#10;61 6e fb 7f f8 00 00 00 00 00 00 67 6e 65 67 5f&#10;69 6e 66 fb ff f0 00 00 00 00 00 00 68 6e 65 67&#10;5f 7a 65 72 6f fb 80 00 00 00 00 00 00 00</code></pre>
 <div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/from-cbor/special-floats.diag" data-case="test/from-cbor/special-floats.diag">test/from-cbor/special-floats.diag</a></div><pre><code>{&#10;  &quot;inf&quot;: Infinity,&#10;  &quot;nan&quot;: NaN,&#10;  &quot;neg_inf&quot;: -Infinity,&#10;  &quot;neg_zero&quot;: -0.0&#10;}&#10;</code></pre>
 <div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/from-cbor/special-floats.yay" data-case="test/from-cbor/special-floats.yay">test/from-cbor/special-floats.yay</a></div><pre><code>inf: infinity&#10;nan: nan&#10;neg_inf: -infinity&#10;neg_zero: -0.0&#10;</code></pre>
+</div>
+<div class="case yay" id="from-cbor-symbol"><div class="name">symbol</div>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/from-cbor/symbol.cbor" data-case="test/from-cbor/symbol.cbor">test/from-cbor/symbol.cbor</a></div><pre><code>d9 01 18 6b 6d 65 74 68 6f 64 2d 6e 61 6d 65</code></pre>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/from-cbor/symbol.diag" data-case="test/from-cbor/symbol.diag">test/from-cbor/symbol.diag</a></div><pre><code>280(&quot;method-name&quot;)&#10;</code></pre>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/from-cbor/symbol.yay" data-case="test/from-cbor/symbol.yay">test/from-cbor/symbol.yay</a></div><pre><code>(method-name)&#10;</code></pre>
+</div>
+<div class="case nay" id="from-cbor-symbol-array-null-name"><div class="name">symbol-array-null-name</div>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/from-cbor/symbol-array-null-name.cbor" data-case="test/from-cbor/symbol-array-null-name.cbor">test/from-cbor/symbol-array-null-name.cbor</a></div><pre><code>d9 01 18 82 f6 61 61</code></pre>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/from-cbor/symbol-array-null-name.error" data-case="test/from-cbor/symbol-array-null-name.error">test/from-cbor/symbol-array-null-name.error</a></div><pre><code>test/from-cbor/symbol-array-null-name.cbor: CBOR tag 280 over an array names an uninterned or packaged symbol; YAY symbols are interned by name&#10;</code></pre>
+</div>
+<div class="case nay" id="from-cbor-symbol-array-one"><div class="name">symbol-array-one</div>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/from-cbor/symbol-array-one.cbor" data-case="test/from-cbor/symbol-array-one.cbor">test/from-cbor/symbol-array-one.cbor</a></div><pre><code>d9 01 18 81 61 61</code></pre>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/from-cbor/symbol-array-one.error" data-case="test/from-cbor/symbol-array-one.error">test/from-cbor/symbol-array-one.error</a></div><pre><code>test/from-cbor/symbol-array-one.cbor: CBOR tag 280 over an array names an uninterned or packaged symbol; YAY symbols are interned by name&#10;</code></pre>
+</div>
+<div class="case nay" id="from-cbor-symbol-array-package"><div class="name">symbol-array-package</div>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/from-cbor/symbol-array-package.cbor" data-case="test/from-cbor/symbol-array-package.cbor">test/from-cbor/symbol-array-package.cbor</a></div><pre><code>d9 01 18 82 63 70 6b 67 61 61</code></pre>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/from-cbor/symbol-array-package.error" data-case="test/from-cbor/symbol-array-package.error">test/from-cbor/symbol-array-package.error</a></div><pre><code>test/from-cbor/symbol-array-package.cbor: CBOR tag 280 over an array names an uninterned or packaged symbol; YAY symbols are interned by name&#10;</code></pre>
+</div>
+<div class="case nay" id="from-cbor-symbol-integer"><div class="name">symbol-integer</div>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/from-cbor/symbol-integer.cbor" data-case="test/from-cbor/symbol-integer.cbor">test/from-cbor/symbol-integer.cbor</a></div><pre><code>d9 01 18 01</code></pre>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/from-cbor/symbol-integer.error" data-case="test/from-cbor/symbol-integer.error">test/from-cbor/symbol-integer.error</a></div><pre><code>test/from-cbor/symbol-integer.cbor: CBOR tag 280 needs a text string&#10;</code></pre>
+</div>
+<div class="case nay" id="from-cbor-symbol-map-key"><div class="name">symbol-map-key</div>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/from-cbor/symbol-map-key.cbor" data-case="test/from-cbor/symbol-map-key.cbor">test/from-cbor/symbol-map-key.cbor</a></div><pre><code>a1 d9 01 18 61 61 01</code></pre>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/from-cbor/symbol-map-key.error" data-case="test/from-cbor/symbol-map-key.error">test/from-cbor/symbol-map-key.error</a></div><pre><code>test/from-cbor/symbol-map-key.cbor: CBOR map key must be a text string, got: Tag(280, Text(&quot;a&quot;))&#10;</code></pre>
+</div>
+<div class="case yay" id="from-cbor-undefined"><div class="name">undefined</div>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/from-cbor/undefined.cbor" data-case="test/from-cbor/undefined.cbor">test/from-cbor/undefined.cbor</a></div><pre><code>f7</code></pre>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/from-cbor/undefined.diag" data-case="test/from-cbor/undefined.diag">test/from-cbor/undefined.diag</a></div><pre><code>undefined&#10;</code></pre>
+<div class="label"><a class="src" href="https://github.com/kriskowal/yay/blob/main/test/from-cbor/undefined.yay" data-case="test/from-cbor/undefined.yay">test/from-cbor/undefined.yay</a></div><pre><code>undefined&#10;</code></pre>
 </div>
 <h2 id="json">JSON</h2><p>JSON read as YAY. A JSON number with a fraction or exponent is a float; the rest are integers.</p><p class="dim">3 cases in <code>test/json/</code>.</p>
 <div class="case yay" id="json-number-float-avogadro"><div class="name">number-float-avogadro</div>

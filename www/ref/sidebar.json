@@ -4,6 +4,10 @@
     "link": "/"
   },
   {
+    "label": "Implementation guide",
+    "link": "/guide/"
+  },
+  {
     "label": "The language",
     "items": [
       {
@@ -39,11 +43,11 @@
         "link": "/language/08-references/"
       },
       {
-        "label": "9. Symbols (stub)",
+        "label": "9. Symbols",
         "link": "/language/09-symbols/"
       },
       {
-        "label": "10. Undefined (stub)",
+        "label": "10. Undefined",
         "link": "/language/10-undefined/"
       }
     ]

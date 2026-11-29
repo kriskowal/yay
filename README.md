@@ -984,6 +984,40 @@ thumb: <https://example.com/cat.png> (image/png)
 The scheme is lowercase; MEH lowercases it.
 See [GRAMMAR.md](GRAMMAR.md#references) for the details.
 
+## Symbols
+
+A symbol is a name distinguished from a string by type. It uses the tag-name
+syntax when there is no value for the parentheses to annotate. YAY assigns no
+special meaning to names beginning with `@@`.
+
+```yay
+(method-name)
+empty: ()
+item: (@@iterator)
+inline: [(left), (right)]
+decorated: (status) (public)
+```
+
+Symbols compare by name. They cannot be object keys. YSON and JSON write a
+symbol as a string beginning with `%`, SHON uses `-S name`, and CBOR uses tag
+280 over the symbol name. YAML and TOML refuse symbols.
+
+## Undefined
+
+The keyword `undefined` is absence distinct from `null`. An object member whose
+value is undefined remains present; before a colon, `undefined` is still the
+string key `"undefined"`.
+
+```yay
+undefined
+answer: undefined
+values: [null, undefined]
+undefined: 'a string key'
+```
+
+YSON and JSON use `"#undefined"`, SHON uses `-u`, and CBOR uses simple value
+23. YAML and TOML refuse undefined.
+
 # Encoding And Text
 
 ## UTF-8
@@ -1030,6 +1064,8 @@ YSON fills the gap by encoding these types as prefixed strings:
 | bytes      | `"*"` + hex               | `"*cafe"`, `"*"`     |
 | tagged     | `{"#tag": …, "payload": …}` | `{"#tag": "s", "payload": "+10"}` |
 | reference  | `"$"` + URI               | `"$https://example.com/"` |
+| symbol     | `"%"` + name              | `"%method-name"`     |
+| undefined  | `"#undefined"`            | `"#undefined"`       |
 
 Strings that naturally start with a character from `!` to `/` (`#`, `*`,
 `+`, `-` and the rest) are escaped with a `!` prefix:
@@ -1088,10 +1124,10 @@ yay -b image.png -o image.yay
 yay -s message.txt
 ```
 
-Inside brackets, all YAY value types are available: `-n` (null), `-t` (true),
-`-f` (false), `-I` (infinity), `-i` (-infinity), `-N` (NaN), `-x` (hex
-bytes), `-b` (file→bytes), `-s` (file→string), `--` (string escape), and
-`--key` (object key).
+Inside brackets, all YAY value types are available: `-u` (undefined), `-n`
+(null), `-t` (true), `-f` (false), `-I` (infinity), `-i` (-infinity), `-N`
+(NaN), `-S name` (symbol), `-x` (hex bytes), `-b` (file→bytes), `-s`
+(file→string), `--` (string escape), and `--key` (object key).
 Bare words are strings, bare numbers are integers or floats.
 Root scalars are not expressible as SHON; use a file or stdin for those.
 
