@@ -69,6 +69,7 @@ After checking for errors, use the `type` field to inspect a value and the
 ```c
 yay_value_t *v = result.value;
 switch (v->type) {
+case YAY_UNDEFINED: printf("undefined\n"); break;
 case YAY_NULL:    printf("null\n"); break;
 case YAY_BOOL:    printf("bool: %s\n", v->data.boolean ? "true" : "false"); break;
 case YAY_INT:     printf("int: %s%s\n", v->data.bigint.negative ? "-" : "", v->data.bigint.digits); break;
@@ -210,6 +211,7 @@ YAY_OBJECT(
 
 | YAY Type | C Type | Notes |
 |----------|--------|-------|
+| `undefined` | `YAY_UNDEFINED` | `yay_value_t` from `yay_undefined()` |
 | `null` | `YAY_NULL` | `yay_value_t` with type `YAY_NULL` |
 | big integer | `yay_bigint_t` | String-based arbitrary precision |
 | float64 | `double` | Including `INFINITY`, `-INFINITY`, `NAN` |
@@ -221,6 +223,9 @@ YAY_OBJECT(
 | tagged | `YAY_TAGGED` | `data.tagged.tag` and `data.tagged.payload` |
 | reference | `YAY_REFERENCE` | `data.reference`, from `yay_reference(uri)` |
 | symbol | `YAY_SYMBOL` | `data.name`, from `yay_symbol(name)` |
+
+String, object-key, tag, and symbol constructors refuse invalid UTF-8,
+including UTF-8 encodings of surrogate code points.
 
 # YAY Format
 

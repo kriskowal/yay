@@ -52,6 +52,15 @@ static void test_model(void) {
     yay_free(different);
     yay_free(string);
     yay_free(tagged);
+
+    const char surrogate[] = "\xed\xa0\x80";
+    check(yay_string(surrogate) == NULL, "a string constructor refuses a surrogate");
+    check(yay_symbol(surrogate) == NULL, "a symbol constructor refuses a surrogate");
+    check(yay_tagged(surrogate, NULL) == NULL, "a tag constructor refuses a surrogate");
+    yay_value_t *object = yay_object();
+    yay_object_set(object, surrogate, yay_int(1));
+    check(object->data.object.length == 0, "an object key constructor refuses a surrogate");
+    yay_free(object);
 }
 
 static void test_parse(void) {

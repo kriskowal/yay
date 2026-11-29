@@ -31,7 +31,8 @@ typedef enum {
     YAY_OBJECT,     /* key-value object */
     YAY_TAGGED,     /* tagged value: a tag and a payload */
     YAY_REFERENCE,  /* reference: a URI or IRI, held as written */
-    YAY_SYMBOL      /* symbol: a name */
+    YAY_SYMBOL,     /* symbol: a name */
+    YAY_UNDEFINED   /* absence, distinct from null */
 } yay_type_t;
 
 /* Forward declaration */
@@ -139,6 +140,7 @@ void yay_result_free(yay_result_t *result);
  * ============================================================================ */
 
 yay_value_t *yay_null(void);
+yay_value_t *yay_undefined(void);
 yay_value_t *yay_bool(bool value);
 yay_value_t *yay_int_from_str(const char *digits, bool negative);
 yay_value_t *yay_int(int64_t value);

@@ -91,6 +91,39 @@ static char *str_dup_len(const char *s, size_t len) {
     return copy;
 }
 
+/* Strings in the public value model are Unicode scalar values in UTF-8. */
+static bool valid_utf8_scalar(const char *s, size_t len) {
+    size_t i = 0;
+    while (i < len) {
+        unsigned char a = (unsigned char)s[i++];
+        if (a < 0x80) continue;
+        if (a >= 0xC2 && a <= 0xDF) {
+            if (i >= len || ((unsigned char)s[i++] & 0xC0) != 0x80) return false;
+            continue;
+        }
+        if (a >= 0xE0 && a <= 0xEF) {
+            if (i + 1 >= len) return false;
+            unsigned char b = (unsigned char)s[i++];
+            unsigned char c = (unsigned char)s[i++];
+            if ((b & 0xC0) != 0x80 || (c & 0xC0) != 0x80) return false;
+            if ((a == 0xE0 && b < 0xA0) || (a == 0xED && b >= 0xA0)) return false;
+            continue;
+        }
+        if (a >= 0xF0 && a <= 0xF4) {
+            if (i + 2 >= len) return false;
+            unsigned char b = (unsigned char)s[i++];
+            unsigned char c = (unsigned char)s[i++];
+            unsigned char d = (unsigned char)s[i++];
+            if ((b & 0xC0) != 0x80 || (c & 0xC0) != 0x80 ||
+                (d & 0xC0) != 0x80) return false;
+            if ((a == 0xF0 && b < 0x90) || (a == 0xF4 && b >= 0x90)) return false;
+            continue;
+        }
+        return false;
+    }
+    return true;
+}
+
 /* ============================================================================
  * Value Constructors
  * ============================================================================ */
@@ -98,6 +131,12 @@ static char *str_dup_len(const char *s, size_t len) {
 yay_value_t *yay_null(void) {
     yay_value_t *v = calloc(1, sizeof(yay_value_t));
     if (v) v->type = YAY_NULL;
+    return v;
+}
+
+yay_value_t *yay_undefined(void) {
+    yay_value_t *v = calloc(1, sizeof(yay_value_t));
+    if (v) v->type = YAY_UNDEFINED;
     return v;
 }
 
@@ -138,6 +177,7 @@ yay_value_t *yay_float(double value) {
 }
 
 yay_value_t *yay_string(const char *str) {
+    if (!str || !valid_utf8_scalar(str, strlen(str))) return NULL;
     yay_value_t *v = calloc(1, sizeof(yay_value_t));
     if (v) {
         v->type = YAY_STRING;
@@ -147,6 +187,7 @@ yay_value_t *yay_string(const char *str) {
 }
 
 yay_value_t *yay_string_len(const char *str, size_t len) {
+    if (!str || !valid_utf8_scalar(str, len)) return NULL;
     yay_value_t *v = calloc(1, sizeof(yay_value_t));
     if (v) {
         v->type = YAY_STRING;
@@ -242,6 +283,10 @@ yay_value_t *yay_object(void) {
 }
 
 yay_value_t *yay_tagged(const char *tag, yay_value_t *payload) {
+    if (!tag || !valid_utf8_scalar(tag, strlen(tag))) {
+        yay_free(payload);
+        return NULL;
+    }
     yay_value_t *v = malloc(sizeof(yay_value_t));
     if (!v) return NULL;
     v->type = YAY_TAGGED;
@@ -251,6 +296,7 @@ yay_value_t *yay_tagged(const char *tag, yay_value_t *payload) {
 }
 
 yay_value_t *yay_symbol(const char *name) {
+    if (!name || !valid_utf8_scalar(name, strlen(name))) return NULL;
     yay_value_t *v = calloc(1, sizeof(yay_value_t));
     if (v) {
         v->type = YAY_SYMBOL;
@@ -277,6 +323,10 @@ yay_value_t *yay_array_push(yay_value_t *array, yay_value_t *item) {
 
 yay_value_t *yay_object_set(yay_value_t *object, const char *key, yay_value_t *value) {
     if (!object || object->type != YAY_OBJECT) return object;
+    if (!key || !valid_utf8_scalar(key, strlen(key))) {
+        yay_free(value);
+        return object;
+    }
     
     /* Check for existing key */
     for (size_t i = 0; i < object->data.object.length; i++) {
@@ -386,6 +436,7 @@ bool yay_equal(const yay_value_t *a, const yay_value_t *b) {
     if (a->type != b->type) return false;
     
     switch (a->type) {
+        case YAY_UNDEFINED:
         case YAY_NULL:
             return true;
         case YAY_BOOL:
@@ -468,6 +519,9 @@ static void value_to_string_impl(const yay_value_t *v, char **buf,
     }
     
     switch (v->type) {
+        case YAY_UNDEFINED:
+            append_str(buf, len, cap, "undefined");
+            break;
         case YAY_NULL:
             append_str(buf, len, cap, "null");
             break;
@@ -2886,6 +2940,16 @@ static yay_value_t *parse_inline_atom_body(parse_ctx_t *ctx, const char *s,
         return yay_bool(false);
     }
     
+    if (strncmp(s, "undefined", 9) == 0) {
+        if (!isalnum((unsigned char)s[9])) {
+            *consumed = 9;
+            return yay_undefined();
+        }
+        ctx->error = make_error(ctx, line_num, col + 9,
+                                "Unexpected character \"%c\"", s[9]);
+        return NULL;
+    }
+
     if (strncmp(s, "null", 4) == 0 && !isalnum(s[4])) {
         *consumed = 4;
         return yay_null();
@@ -3143,6 +3207,12 @@ static yay_value_t *parse_scalar(parse_ctx_t *ctx, const char *s,
 static yay_value_t *parse_scalar_impl(parse_ctx_t *ctx, const char *s,
                                        int line_num, int col) {
     /* Keywords */
+    if (strcmp(s, "undefined") == 0) return yay_undefined();
+    if (strncmp(s, "undefined", 9) == 0) {
+        ctx->error = make_error(ctx, line_num, col + 9,
+                                "Unexpected character \"%c\"", s[9]);
+        return NULL;
+    }
     if (strcmp(s, "null") == 0) return yay_null();
     if (strcmp(s, "true") == 0) return yay_bool(true);
     if (strcmp(s, "false") == 0) return yay_bool(false);
