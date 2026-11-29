@@ -9,7 +9,9 @@ from .errors import YaySyntaxError
 from .reference import Reference, check_uri, scheme_len
 
 
-SCALAR_KINDS = ("NULL", "BOOL", "INT", "FLOAT", "STRING", "BYTES", "REFERENCE")
+SCALAR_KINDS = (
+    "UNDEFINED", "NULL", "BOOL", "INT", "FLOAT", "STRING", "BYTES", "REFERENCE"
+)
 
 
 def trailing_text_error(source: str, line: int, col: int) -> YaySyntaxError:
@@ -54,7 +56,7 @@ class Lexer:
     - All YAY value types
     """
 
-    KEYWORDS = {"null", "true", "false", "infinity", "nan"}
+    KEYWORDS = {"undefined", "null", "true", "false", "infinity", "nan"}
 
     def __init__(self, source: str):
         self.source = source
@@ -855,7 +857,15 @@ class Lexer:
         name = "".join(chars)
 
         # Check for keywords
-        if name == "null":
+        if name == "undefined":
+            if self.peek() == ":":
+                return Token("IDENT", name, start_line, start_col)
+            return Token("UNDEFINED", None, start_line, start_col)
+        elif name.startswith("undefined") and self.peek() != ":":
+            raise YaySyntaxError(
+                f'Unexpected character "{name[9]}"', start_line, start_col + 9
+            )
+        elif name == "null":
             return Token("NULL", None, start_line, start_col)
         elif name == "true":
             return Token("BOOL", True, start_line, start_col)

@@ -130,6 +130,10 @@ class Write(unittest.TestCase):
         self.assertEqual(yay.dumps(Tagged(" (\"') ", 1)), "1 ( (\"'\\) )")
         self.assertEqual(yay.dumps(Tagged("", 1)), "1 ()")
 
+    def test_lone_surrogate_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "Illegal surrogate"):
+            yay.dumps(Tagged("a\ud800b", 1))
+
     def test_prefix_exactly_over_a_block(self):
         self.assertEqual(
             yay.dumps({"a": Tagged("o", Tagged("i", [1, 2])), "b": Tagged("e", {})}),

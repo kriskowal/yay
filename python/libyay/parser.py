@@ -9,6 +9,7 @@ from .errors import YaySyntaxError
 from .reference import mask_references
 from .symbol import Symbol
 from .tagged import Tagged
+from .undefined import UNDEFINED
 
 # The deepest inline arrays and objects may nest, one in another, counted
 # together. Deeper nesting is refused rather than exhausting the recursion
@@ -378,6 +379,7 @@ class Parser:
 
         # Inline values, inline arrays and inline objects
         if token.kind in (
+            "UNDEFINED",
             "NULL",
             "BOOL",
             "INT",
@@ -529,6 +531,10 @@ class Parser:
     def parse_untagged_inline_value(self) -> Any:
         """Parse an inline value (no block forms)."""
         token = self.peek()
+
+        if token.kind == "UNDEFINED":
+            self.advance()
+            return UNDEFINED
 
         if token.kind == "NULL":
             self.advance()
@@ -690,6 +696,7 @@ class Parser:
 
         # Inline values
         if token.kind in (
+            "UNDEFINED",
             "NULL",
             "BOOL",
             "INT",
@@ -859,7 +866,7 @@ class Parser:
             return self.parse_inline_value()
 
         # Inline values on same line
-        if token.kind in ("NULL", "BOOL", "INT", "FLOAT", "REFERENCE"):
+        if token.kind in ("UNDEFINED", "NULL", "BOOL", "INT", "FLOAT", "REFERENCE"):
             return self.parse_inline_value()
 
         if token.kind == "STRING":

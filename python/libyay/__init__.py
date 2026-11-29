@@ -10,6 +10,7 @@ from .errors import YayError, YaySyntaxError
 from .reference import Reference
 from .symbol import Symbol
 from .tagged import Tagged
+from .undefined import UNDEFINED, Undefined
 
 __all__ = [
     "load",
@@ -19,6 +20,8 @@ __all__ = [
     "Reference",
     "Symbol",
     "Tagged",
+    "UNDEFINED",
+    "Undefined",
     "YayError",
     "YaySyntaxError",
 ]

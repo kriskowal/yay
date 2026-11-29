@@ -28,6 +28,8 @@ def parse_py_value(py_content: str):
     """
 
     def evaluate(node):
+        if isinstance(node, ast.Name) and node.id == "UNDEFINED":
+            return yay.UNDEFINED
         if (
             isinstance(node, ast.Call)
             and ast.unparse(node.func) == "Symbol"
@@ -347,6 +349,7 @@ def run_suites(verbose=False):
     import test_references
     import test_symbols
     import test_tagged
+    import test_undefined
 
     loader = unittest.defaultTestLoader
     suite = unittest.TestSuite(
@@ -354,6 +357,7 @@ def run_suites(verbose=False):
             loader.loadTestsFromModule(test_tagged),
             loader.loadTestsFromModule(test_references),
             loader.loadTestsFromModule(test_symbols),
+            loader.loadTestsFromModule(test_undefined),
         ]
     )
     stream = sys.stdout if verbose else io.StringIO()

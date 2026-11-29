@@ -16,3 +16,9 @@ class Tagged:
 
     tag: str
     payload: Any
+
+    def __post_init__(self):
+        if not isinstance(self.tag, str):
+            raise TypeError("A tag must be a string")
+        if any(0xD800 <= ord(ch) <= 0xDFFF for ch in self.tag):
+            raise ValueError("Illegal surrogate")

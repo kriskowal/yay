@@ -62,6 +62,10 @@ class Write(unittest.TestCase):
                     yay.loads(yay.dumps(value, indent=False) + "\n"), value
                 )
 
+    def test_lone_surrogate_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "Illegal surrogate"):
+            yay.dumps(Symbol("a\ud800b"))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -9,6 +9,12 @@ from typing import Any, TextIO
 from .reference import Reference, check_uri
 from .symbol import Symbol
 from .tagged import Tagged
+from .undefined import UNDEFINED
+
+
+def _check_scalar_string(s: str) -> None:
+    if any(0xD800 <= ord(ch) <= 0xDFFF for ch in s):
+        raise ValueError("Illegal surrogate")
 
 
 def _is_simple_key(key: str) -> bool:
@@ -63,6 +69,7 @@ def _escape_single_quoted(s: str) -> str:
 def _format_tag(tag: str) -> str:
     """Format a tag: its characters as they are, but ")" as "\\)", "\\" as
     "\\\\" and the control characters escaped as in a double-quoted string."""
+    _check_scalar_string(tag)
     result = []
     for ch in tag:
         if ch == ")":
@@ -119,6 +126,9 @@ def _format_value(value: Any, indent: int = 0, inline: bool = False) -> str:
         suffix = "".join(" " + _format_tag(tag) for tag in reversed(tags))
         return _format_value(payload, indent, inline=True) + suffix
 
+    if value is UNDEFINED:
+        return "undefined"
+
     if value is None:
         return "null"
 
@@ -141,6 +151,7 @@ def _format_value(value: Any, indent: int = 0, inline: bool = False) -> str:
         return s
 
     if isinstance(value, str):
+        _check_scalar_string(value)
         if _needs_double_quote(value):
             return f'"{_escape_double_quoted(value)}"'
         else:
@@ -160,6 +171,7 @@ def _format_value(value: Any, indent: int = 0, inline: bool = False) -> str:
         return f"<{value.uri}>"
 
     if isinstance(value, Symbol):
+        _check_scalar_string(value.name)
         return _format_tag(value.name)
 
     if isinstance(value, list):
@@ -200,6 +212,9 @@ def _format_value(value: Any, indent: int = 0, inline: bool = False) -> str:
             # Inline object
             items = []
             for k, v in value.items():
+                if not isinstance(k, str):
+                    raise TypeError("YAY object keys must be strings")
+                _check_scalar_string(k)
                 key_str = k if _is_simple_key(k) else f"'{_escape_single_quoted(k)}'"
                 val_str = _format_value(v, 0, inline=True)
                 items.append(f"{key_str}: {val_str}")
@@ -208,6 +223,9 @@ def _format_value(value: Any, indent: int = 0, inline: bool = False) -> str:
             # Block object
             lines = []
             for k, v in value.items():
+                if not isinstance(k, str):
+                    raise TypeError("YAY object keys must be strings")
+                _check_scalar_string(k)
                 key_str = k if _is_simple_key(k) else f"'{_escape_single_quoted(k)}'"
                 tags, payload = _untag(v)
 

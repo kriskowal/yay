@@ -95,10 +95,16 @@ yay.loads("type: (list)\n")
 # {'type': Symbol(name='list')}
 ```
 
+### `UNDEFINED`
+
+`UNDEFINED` is the singleton instance of `Undefined`, distinct from `None`.
+An object member whose value is `UNDEFINED` remains present.
+
 ## Type Mapping
 
 | YAY Type | Python Type | Notes |
 |----------|-------------|-------|
+| `undefined` | `UNDEFINED` | Singleton of class `Undefined` |
 | `null` | `None` | |
 | big integer | `int` | Arbitrary precision |
 | float64 | `float` | Including `float('inf')`, `float('-inf')`, `float('nan')` |
