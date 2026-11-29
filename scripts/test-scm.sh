@@ -22,6 +22,6 @@ cd "$DIR"
 echo "Running tests..."
 # The tagged value and reference suites are scripts of their own, as in the
 # Guile workflow; run each, and fail if any fails.
-for suite in run-tests.scm test-tagged.scm test-references.scm; do
+for suite in run-tests.scm test-tagged.scm test-references.scm test-symbols.scm; do
   guile -L . --no-auto-compile "$suite"
 done

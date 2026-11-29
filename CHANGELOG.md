@@ -2,6 +2,44 @@
 
 ## binyay 3.0.0
 
+**YAY gains undefined as its twelfth kind of value.** The keyword `undefined`
+stands wherever `null` may stand, but is equal only to itself and sorts last,
+after symbols. An object member whose value is undefined remains present, and
+`undefined: 1` continues to use the string key `"undefined"`. JavaScript uses
+`undefined`; Rust `Value::Undefined`; Python the `UNDEFINED` singleton; Go
+`yay.Undefined{}`; C `YAY_UNDEFINED`; Java `Undefined.INSTANCE`; and Scheme
+`yay-undefined`. YSON and JSON use the smallcaps spelling `"#undefined"`, CBOR
+uses simple value 23, SHON gains `-u`, and YAML and TOML refuse it.
+
+**CBOR carries every YAY integer.** Integers beyond CBOR's native range use
+the standard positive and negative bignum tags 2 and 3 over a byte string.
+Values in the native range keep their preferred native encoding; bignums with
+leading zero bytes are accepted when read.
+
+**Breaking: Scheme null is distinct from a symbol.** The Scheme reader now
+returns the record value `yay-null`, recognized by `yay-null?`, for YAY
+`null`. Native Scheme symbols remain the representation of YAY symbols, so
+`null` and `(null)` no longer collide.
+
+**Writers refuse text YAY cannot represent.** A writer rejects a string, key,
+tag or symbol name containing a lone UTF-16 surrogate or invalid UTF-8 with
+`Illegal surrogate`, instead of emitting text outside YAY's Unicode-scalar
+string model.
+
+**YAY reaches data-model parity with OCapN and Endo.** YAY gains its eleventh
+kind of value, a symbol: a name distinguished from a string by type and
+compared by content. A symbol reuses the tag syntax when the tag annotates
+nothing: `(method-name)` at the root, `type: (list)` as a property value,
+`- (item)` in an array, or `(a)` in an inline container. A line of tags with a
+block below at the expected indent remains a tagged block; without one, its
+first tag is a symbol and the rest are suffix tags. Symbols include the empty
+name `()`, use a tag's characters and escapes, and have no special `@@`
+meaning. SHON gains `-S name`. YSON and JSON write `%name`; YAML and TOML
+refuse symbols. CBOR carries a symbol as registered tag 280 over its name.
+Every port uses its native or named symbol model; JavaScript's default is the
+frozen Endo-compatible symbol record, avoiding global-registry stuffing while
+supporting deep equality.
+
 **Tagged values.** YAY gains a ninth kind of value: a tag, which is any
 string, and one payload, which is any value, as Endo's `makeTagged`,
 OCapN and CBOR have it. A tag is always in parentheses: after an inline

@@ -6,19 +6,21 @@ interpolate naturally, and the syntax avoids characters that shells treat
 specially.
 
 SHON for YAY extends the [original SHON](https://kriskowal.com/shon) to cover
-all eight YAY value types: null, boolean, integer, float, string, bytes, array,
-and object.
+all twelve YAY value types: undefined, null, boolean, integer, float, string,
+bytes, array, object, tagged, reference, and symbol.
 
-SHON is activated by positional arguments `[`, `-x`, `-b`, or `-s` in the CLI.
+SHON is activated by positional arguments `[`, `-x`, `-b`, `-s`, or `-S` in
+the CLI.
 It is not a file format — there is no `-f shon` or `-t shon`.
-Root scalars are not expressible as SHON; use a file or stdin for those.
+Other root scalars are not expressible as SHON; use a file or stdin for those.
 
 ## Scalars
 
-### Null and Booleans
+### Undefined, Null and Booleans
 
 | YAY value | SHON |
 |-----------|------|
+| `undefined` | `-u` |
 | `null`    | `-n` |
 | `true`    | `-t` |
 | `false`   | `-f` |
@@ -88,6 +90,18 @@ The `-x` flag interprets the next token as hexadecimal bytes:
 
 Hex digits may be uppercase or lowercase (or mixed) and must be even in count.
 The value is normalized to lowercase internally.
+
+## Symbols
+
+The `-S` flag interprets the next token as a symbol's name:
+
+```
+-S list              → (list)
+-S ''                → ()
+```
+
+The name is text, not YAY syntax. As with other SHON flag arguments, the shell
+supplies one token; quote it when it is empty or contains spaces.
 
 ## File Reading
 
@@ -188,6 +202,7 @@ All reserved flags are single characters:
 
 | Flag | Value              |
 |------|--------------------|
+| `-u` | undefined          |
 | `-n` | null               |
 | `-t` | true               |
 | `-f` | false              |
@@ -199,6 +214,7 @@ All reserved flags are single characters:
 | `-s` | next token as file → string |
 | `-T` | next token as a tag, the value after it as its payload |
 | `-r` | next token as a reference (a URI with a scheme) |
+| `-S` | next token as a symbol's name |
 
 Everything else (inside `[ ]`):
 
@@ -211,7 +227,7 @@ Everything else (inside `[ ]`):
 ## Grammar
 
 ```
-value       = null | bool | float-special | bytes | file | tagged | reference
+value       = null | bool | float-special | bytes | file | tagged | reference | symbol
             | number | escaped-string | array | object | string
 
 null        = '-n'
@@ -223,6 +239,7 @@ file-string = '-s' token
 escaped-string = '--' token
 tagged      = '-T' token value                          (the token is the tag)
 reference   = '-r' token                                (a scheme required)
+symbol      = '-S' token                                (the token is the name)
 
 number      = integer | float
 integer     = /^-?[0-9]+$/
@@ -242,7 +259,7 @@ There is no `-f shon` or `-t shon`.
 Instead, a SHON expression appears directly in the command arguments as an
 alternative to reading from a file or stdin.
 
-The CLI recognizes four tokens as SHON triggers when they appear in a positional
+The CLI recognizes five tokens as SHON triggers when they appear in a positional
 argument slot:
 
 | Trigger | Meaning                           |
@@ -251,6 +268,7 @@ argument slot:
 | `-x`    | Root hex byte array               |
 | `-b`    | Root file → bytes                 |
 | `-s`    | Root file → string                |
+| `-S`    | Root symbol                       |
 
 Everything else in a positional slot is treated as a filename (or `-` for
 stdin), preserving the existing CLI behavior.
@@ -370,4 +388,3 @@ The `--` escape is only meaningful inside `[ ]`:
 $ yay [ -- 42 -- -t -- [ ]
 ["42", "-t", "["]
 ```
-

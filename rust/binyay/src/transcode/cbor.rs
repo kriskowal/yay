@@ -2,6 +2,7 @@
 //!
 //! Mapping from CBOR to YAY:
 //!   - CBOR null                  -> Value::Null
+//!   - CBOR undefined             -> Value::Undefined
 //!   - CBOR bool                  -> Value::Bool
 //!   - CBOR unsigned/negative int -> Value::Integer (BigInt)
 //!   - CBOR float (16/32/64)      -> Value::Float (promoted to f64)
@@ -10,11 +11,11 @@
 //!   - CBOR array (det/indet)     -> Value::Array
 //!   - CBOR map (det/indet)       -> Value::Object (text string keys only)
 //!   - CBOR tag                   -> error (no YAY equivalent)
-//!   - CBOR undefined             -> error (no YAY equivalent)
 //!   - Any other CBOR value       -> error
 //!
 //! Mapping from YAY to CBOR:
 //!   - Value::Null    -> CBOR null (simple value 22)
+//!   - Value::Undefined -> CBOR undefined (simple value 23)
 //!   - Value::Bool    -> CBOR bool (simple values 20/21)
 //!   - Value::Integer -> CBOR integer (smallest encoding that fits)
 //!   - Value::Float   -> CBOR float64 (always 9 bytes, never downgraded)
@@ -23,12 +24,11 @@
 //!   - Value::Array   -> CBOR array (determinate length)
 //!   - Value::Object  -> CBOR map (determinate length, text string keys)
 //!
-//! Integers that exceed CBOR's native integer range (-2^64 to 2^64-1)
-//! produce an error rather than using bignum tags.
+//! Integers outside CBOR's native range use standard bignum tags 2 and 3.
 
-use ciborium::value::Value as CborValue;
+use ciborium_ll::{simple, Decoder, Header};
 use libyay::Value;
-use num_bigint::BigInt;
+use num_bigint::{BigInt, Sign};
 use num_traits::ToPrimitive;
 use std::collections::HashMap;
 use std::fmt::Write as FmtWrite;
@@ -39,42 +39,165 @@ use std::fmt::Write as FmtWrite;
 
 /// Decode CBOR bytes into a YAY Value.
 pub fn decode(input: &[u8]) -> Result<Value, String> {
-    let cbor_value: CborValue =
-        ciborium::de::from_reader(input).map_err(|e| format!("CBOR decode error: {}", e))?;
-    cbor_to_value(&cbor_value)
+    raw_to_value(&decode_raw(input)?)
 }
 
-fn cbor_to_value(cbor: &CborValue) -> Result<Value, String> {
-    match cbor {
-        CborValue::Null => Ok(Value::Null),
-        CborValue::Bool(b) => Ok(Value::Bool(*b)),
-        CborValue::Integer(i) => {
-            let n: i128 = (*i).into();
-            Ok(Value::Integer(BigInt::from(n)))
+#[derive(Debug)]
+enum RawValue {
+    Undefined,
+    Null,
+    Bool(bool),
+    Integer(BigInt),
+    Float(f64),
+    Text(String),
+    Bytes(Vec<u8>),
+    Array(Vec<RawValue>),
+    Map(Vec<(RawValue, RawValue)>),
+    Tag(u64, Box<RawValue>),
+}
+
+fn decode_raw(input: &[u8]) -> Result<RawValue, String> {
+    let mut decoder = Decoder::from(input);
+    let value = read_raw(&mut decoder)?;
+    if decoder.offset() != input.len() {
+        return Err("CBOR decode error: trailing data".to_string());
+    }
+    Ok(value)
+}
+
+fn read_raw(decoder: &mut Decoder<&[u8]>) -> Result<RawValue, String> {
+    let header = decoder
+        .pull()
+        .map_err(|e| format!("CBOR decode error: {:?}", e))?;
+    read_raw_header(decoder, header)
+}
+
+fn read_raw_header(decoder: &mut Decoder<&[u8]>, header: Header) -> Result<RawValue, String> {
+    match header {
+        Header::Positive(n) => Ok(RawValue::Integer(BigInt::from(n))),
+        Header::Negative(n) => Ok(RawValue::Integer(-BigInt::from(n) - BigInt::from(1))),
+        Header::Float(f) => Ok(RawValue::Float(f)),
+        Header::Simple(simple::FALSE) => Ok(RawValue::Bool(false)),
+        Header::Simple(simple::TRUE) => Ok(RawValue::Bool(true)),
+        Header::Simple(simple::NULL) => Ok(RawValue::Null),
+        Header::Simple(simple::UNDEFINED) => Ok(RawValue::Undefined),
+        Header::Simple(n) => Err(format!("CBOR simple value {} has no YAY equivalent", n)),
+        Header::Bytes(len) => Ok(RawValue::Bytes(read_bytes(decoder, len)?)),
+        Header::Text(len) => {
+            let bytes = read_bytes(decoder, len)?;
+            let text = String::from_utf8(bytes)
+                .map_err(|_| "CBOR text string is not valid UTF-8".to_string())?;
+            Ok(RawValue::Text(text))
         }
-        CborValue::Float(f) => Ok(Value::Float(*f)),
-        CborValue::Text(s) => Ok(Value::String(s.clone())),
-        CborValue::Bytes(b) => Ok(Value::Bytes(b.clone())),
-        CborValue::Array(arr) => {
-            let items: Result<Vec<Value>, String> = arr.iter().map(cbor_to_value).collect();
-            Ok(Value::Array(items?))
-        }
-        CborValue::Map(pairs) => {
-            let mut obj = HashMap::new();
-            for (k, v) in pairs {
-                let key = match k {
-                    CborValue::Text(s) => s.clone(),
-                    _ => return Err(format!("CBOR map key must be a text string, got: {:?}", k)),
-                };
-                obj.insert(key, cbor_to_value(v)?);
+        Header::Array(len) => {
+            let mut values = Vec::new();
+            match len {
+                Some(len) => {
+                    for _ in 0..len {
+                        values.push(read_raw(decoder)?);
+                    }
+                }
+                None => loop {
+                    let header = decoder
+                        .pull()
+                        .map_err(|e| format!("CBOR decode error: {:?}", e))?;
+                    if header == Header::Break {
+                        break;
+                    }
+                    values.push(read_raw_header(decoder, header)?);
+                },
             }
-            Ok(Value::Object(obj))
+            Ok(RawValue::Array(values))
         }
-        CborValue::Tag(tag, _) => Err(format!(
+        Header::Map(len) => {
+            let mut pairs = Vec::new();
+            match len {
+                Some(len) => {
+                    for _ in 0..len {
+                        pairs.push((read_raw(decoder)?, read_raw(decoder)?));
+                    }
+                }
+                None => loop {
+                    let header = decoder
+                        .pull()
+                        .map_err(|e| format!("CBOR decode error: {:?}", e))?;
+                    if header == Header::Break {
+                        break;
+                    }
+                    let key = read_raw_header(decoder, header)?;
+                    pairs.push((key, read_raw(decoder)?));
+                },
+            }
+            Ok(RawValue::Map(pairs))
+        }
+        Header::Tag(tag) => Ok(RawValue::Tag(tag, Box::new(read_raw(decoder)?))),
+        Header::Break => Err("CBOR decode error: unexpected break".to_string()),
+    }
+}
+
+fn read_bytes(decoder: &mut Decoder<&[u8]>, len: Option<usize>) -> Result<Vec<u8>, String> {
+    let mut output = Vec::new();
+    let mut segments = decoder.bytes(len);
+    while let Some(mut segment) = segments
+        .pull()
+        .map_err(|e| format!("CBOR decode error: {:?}", e))?
+    {
+        let mut buffer = [0u8; 1024];
+        while let Some(chunk) = segment
+            .pull(&mut buffer)
+            .map_err(|e| format!("CBOR decode error: {:?}", e))?
+        {
+            output.extend_from_slice(chunk);
+        }
+    }
+    Ok(output)
+}
+
+fn raw_to_value(raw: &RawValue) -> Result<Value, String> {
+    match raw {
+        RawValue::Undefined => Ok(Value::Undefined),
+        RawValue::Null => Ok(Value::Null),
+        RawValue::Bool(b) => Ok(Value::Bool(*b)),
+        RawValue::Integer(n) => Ok(Value::Integer(n.clone())),
+        RawValue::Float(f) => Ok(Value::Float(*f)),
+        RawValue::Text(s) => Ok(Value::String(s.clone())),
+        RawValue::Bytes(b) => Ok(Value::Bytes(b.clone())),
+        RawValue::Array(values) => values
+            .iter()
+            .map(raw_to_value)
+            .collect::<Result<Vec<_>, _>>()
+            .map(Value::Array),
+        RawValue::Map(pairs) => {
+            let mut object = HashMap::new();
+            for (key, value) in pairs {
+                let key = match key {
+                    RawValue::Text(s) => s.clone(),
+                    _ => return Err(format!("CBOR map key must be a text string, got: {:?}", key)),
+                };
+                object.insert(key, raw_to_value(value)?);
+            }
+            Ok(Value::Object(object))
+        }
+        RawValue::Tag(2, inner) | RawValue::Tag(3, inner) => {
+            let magnitude = match inner.as_ref() {
+                RawValue::Bytes(bytes) => BigInt::from_bytes_be(Sign::Plus, bytes),
+                _ => return Err("CBOR bignum tag 2 or 3 needs a byte string".to_string()),
+            };
+            if matches!(raw, RawValue::Tag(2, _)) {
+                Ok(Value::Integer(magnitude))
+            } else {
+                Ok(Value::Integer(-magnitude - BigInt::from(1)))
+            }
+        }
+        RawValue::Tag(280, inner) => match inner.as_ref() {
+            RawValue::Text(name) => Ok(Value::Symbol(name.clone())),
+            RawValue::Array(_) => Err("CBOR tag 280 over an array names an uninterned or packaged symbol; YAY symbols are interned by name".to_string()),
+            _ => Err("CBOR tag 280 needs a text string".to_string()),
+        },
+        RawValue::Tag(tag, _) => Err(format!(
             "CBOR tagged value (tag {}) has no YAY equivalent",
             tag
         )),
-        _ => Err(format!("CBOR value {:?} has no YAY equivalent", cbor)),
     }
 }
 
@@ -97,11 +220,22 @@ pub fn encode(value: &Value) -> Result<Vec<u8>, String> {
 
 fn write_value(buf: &mut Vec<u8>, value: &Value) -> Result<(), String> {
     match value {
+        Value::Undefined => {
+            buf.push(0xf7);
+            Ok(())
+        }
         Value::Reference(_) => {
             Err("CBOR has no reference mapping yet (its URI tag is ASCII only)".to_string())
         }
         Value::Tagged(_, _) => {
             Err("CBOR has no tagged value with a string tag (its tags are numbers)".to_string())
+        }
+        Value::Symbol(name) => {
+            write_type_and_length(buf, 6, 280);
+            let bytes = name.as_bytes();
+            write_type_and_length(buf, 3, bytes.len() as u64);
+            buf.extend_from_slice(bytes);
+            Ok(())
         }
         Value::Null => {
             // CBOR simple value 22 = null
@@ -200,23 +334,26 @@ fn write_integer(buf: &mut Vec<u8>, n: &BigInt) -> Result<(), String> {
     if n.sign() == num_bigint::Sign::Minus {
         // Negative: CBOR major 1 encodes -1 - n, so the argument is |n| - 1
         let abs_minus_1 = (-n) - BigInt::from(1);
-        let val = abs_minus_1.to_u64().ok_or_else(|| {
-            format!(
-                "integer {} exceeds CBOR's native integer range (-2^64 to 2^64-1)",
-                n
-            )
-        })?;
-        write_type_and_length(buf, 1, val);
+        if let Some(val) = abs_minus_1.to_u64() {
+            write_type_and_length(buf, 1, val);
+        } else {
+            write_bignum(buf, 3, &abs_minus_1);
+        }
     } else {
-        let val = n.to_u64().ok_or_else(|| {
-            format!(
-                "integer {} exceeds CBOR's native integer range (-2^64 to 2^64-1)",
-                n
-            )
-        })?;
-        write_type_and_length(buf, 0, val);
+        if let Some(val) = n.to_u64() {
+            write_type_and_length(buf, 0, val);
+        } else {
+            write_bignum(buf, 2, n);
+        }
     }
     Ok(())
+}
+
+fn write_bignum(buf: &mut Vec<u8>, tag: u64, magnitude: &BigInt) {
+    let (_, bytes) = magnitude.to_bytes_be();
+    write_type_and_length(buf, 6, tag);
+    write_type_and_length(buf, 2, bytes.len() as u64);
+    buf.extend_from_slice(&bytes);
 }
 
 // ---------------------------------------------------------------------------
@@ -229,49 +366,43 @@ fn write_integer(buf: &mut Vec<u8>, n: &BigInt) -> Result<(), String> {
 /// form. It renders from the CBOR binary, not from YAY values, so it
 /// faithfully represents the actual wire encoding.
 pub fn diagnostic(input: &[u8]) -> Result<String, String> {
-    let cbor_value: CborValue =
-        ciborium::de::from_reader(input).map_err(|e| format!("CBOR decode error: {}", e))?;
+    let cbor_value = decode_raw(input)?;
     let mut out = String::new();
     diag_value(&mut out, &cbor_value, 0);
     out.push('\n');
     Ok(out)
 }
 
-fn diag_value(out: &mut String, val: &CborValue, indent: usize) {
+fn diag_value(out: &mut String, val: &RawValue, indent: usize) {
     match val {
-        CborValue::Null => out.push_str("null"),
-        CborValue::Bool(true) => out.push_str("true"),
-        CborValue::Bool(false) => out.push_str("false"),
-        CborValue::Integer(i) => {
-            let n: i128 = (*i).into();
-            write!(out, "{}", n).unwrap();
-        }
-        CborValue::Float(f) => {
+        RawValue::Undefined => out.push_str("undefined"),
+        RawValue::Null => out.push_str("null"),
+        RawValue::Bool(true) => out.push_str("true"),
+        RawValue::Bool(false) => out.push_str("false"),
+        RawValue::Integer(i) => write!(out, "{}", i).unwrap(),
+        RawValue::Float(f) => {
             diag_float(out, *f);
         }
-        CborValue::Text(s) => {
+        RawValue::Text(s) => {
             diag_text(out, s);
         }
-        CborValue::Bytes(b) => {
+        RawValue::Bytes(b) => {
             out.push_str("h'");
             for byte in b {
                 write!(out, "{:02x}", byte).unwrap();
             }
             out.push('\'');
         }
-        CborValue::Array(arr) => {
+        RawValue::Array(arr) => {
             diag_array(out, arr, indent);
         }
-        CborValue::Map(pairs) => {
+        RawValue::Map(pairs) => {
             diag_map(out, pairs, indent);
         }
-        CborValue::Tag(tag, inner) => {
+        RawValue::Tag(tag, inner) => {
             write!(out, "{}(", tag).unwrap();
             diag_value(out, inner, indent);
             out.push(')');
-        }
-        _ => {
-            write!(out, "<?unknown {:?}>", val).unwrap();
         }
     }
 }
@@ -319,7 +450,7 @@ fn diag_text(out: &mut String, s: &str) {
     out.push('"');
 }
 
-fn diag_array(out: &mut String, arr: &[CborValue], indent: usize) {
+fn diag_array(out: &mut String, arr: &[RawValue], indent: usize) {
     if arr.is_empty() {
         out.push_str("[]");
         return;
@@ -354,7 +485,7 @@ fn diag_array(out: &mut String, arr: &[CborValue], indent: usize) {
     }
 }
 
-fn diag_map(out: &mut String, pairs: &[(CborValue, CborValue)], indent: usize) {
+fn diag_map(out: &mut String, pairs: &[(RawValue, RawValue)], indent: usize) {
     if pairs.is_empty() {
         out.push_str("{}");
         return;
@@ -379,14 +510,58 @@ fn diag_map(out: &mut String, pairs: &[(CborValue, CborValue)], indent: usize) {
     out.push('}');
 }
 
-fn is_simple_value(val: &CborValue) -> bool {
+fn is_simple_value(val: &RawValue) -> bool {
     matches!(
         val,
-        CborValue::Null
-            | CborValue::Bool(_)
-            | CborValue::Integer(_)
-            | CborValue::Float(_)
-            | CborValue::Text(_)
-            | CborValue::Bytes(_)
+        RawValue::Undefined
+            | RawValue::Null
+            | RawValue::Bool(_)
+            | RawValue::Integer(_)
+            | RawValue::Float(_)
+            | RawValue::Text(_)
+            | RawValue::Bytes(_)
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn undefined_is_distinct_from_null_in_any_position() {
+        assert_eq!(decode(&[0xf7]).unwrap(), Value::Undefined);
+        assert_eq!(
+            decode(&[0x82, 0xf7, 0xf6]).unwrap(),
+            Value::Array(vec![Value::Undefined, Value::Null])
+        );
+        assert_eq!(encode(&Value::Undefined).unwrap(), vec![0xf7]);
+        assert_eq!(diagnostic(&[0xf7]).unwrap(), "undefined\n");
+    }
+
+    #[test]
+    fn bignums_are_recursive_and_accept_leading_zero_bytes() {
+        assert_eq!(
+            decode(&[0x81, 0xc2, 0x42, 0x00, 0x01]).unwrap(),
+            Value::Array(vec![Value::Integer(BigInt::from(1))])
+        );
+        assert_eq!(
+            decode(&[0xa1, 0x61, b'n', 0xc3, 0x42, 0x00, 0x01]).unwrap(),
+            Value::Object(HashMap::from([(
+                "n".to_string(),
+                Value::Integer(BigInt::from(-2)),
+            )]))
+        );
+    }
+
+    #[test]
+    fn bignum_tags_require_bytes() {
+        assert_eq!(
+            decode(&[0xc2, 0x00]).unwrap_err(),
+            "CBOR bignum tag 2 or 3 needs a byte string"
+        );
+        assert_eq!(
+            decode(&[0xc3, 0x80]).unwrap_err(),
+            "CBOR bignum tag 2 or 3 needs a byte string"
+        );
+    }
 }

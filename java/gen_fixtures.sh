@@ -1,6 +1,6 @@
 #!/bin/bash
-# Generate Java fixtures from Go fixture files
-# This script reads test/go/*.go files and generates FixturesGen.java
+# Generate Java fixtures from Java fixture files
+# This script reads test/java/*.java files and generates FixturesGen.java
 
 set -e
 
@@ -8,7 +8,7 @@ cd "$(dirname "$0")"
 
 OUTPUT="src/test/java/com/kriskowal/yay/FixturesGen.java"
 TEST_ROOT="../test"
-GO_DIR="$TEST_ROOT/go"
+JAVA_DIR="$TEST_ROOT/java"
 YAY_DIR="$TEST_ROOT/yay"
 
 # Start the Java file
@@ -56,78 +56,28 @@ public class FixturesGen {
         FIXTURES = new LinkedHashMap<>();
 HEADER
 
-# Process each .go file that has a matching .yay file
-for gofile in "$GO_DIR"/*.go; do
-    if [ ! -f "$gofile" ]; then
+# Process each .java file that has a matching .yay file
+for javafile in "$JAVA_DIR"/*.java; do
+    if [ ! -f "$javafile" ]; then
         continue
     fi
     
-    basename=$(basename "$gofile" .go)
+    basename=$(basename "$javafile" .java)
     yayfile="$YAY_DIR/$basename.yay"
     
     if [ ! -f "$yayfile" ]; then
         continue
     fi
     
-    # Read the Go expression
-    expr=$(cat "$gofile")
-    
-    # Convert Go expression to Java using perl for better regex support
-    java_expr=$(echo "$expr" | perl -pe '
-        # Handle nil -> null first (word boundary)
-        s/\bnil\b/null/g;
-        
-        # Handle math functions
-        s/math\.NaN\(\)/Double.NaN/g;
-        s/math\.Inf\(1\)/Double.POSITIVE_INFINITY/g;
-        s/math\.Inf\(-1\)/Double.NEGATIVE_INFINITY/g;
-        s/math\.Copysign\(0, -1\)/-0.0/g;
-        
-        # Convert big.NewInt(x) and NewInt(x) to bi(x)
-        s/big\.NewInt\(([^)]*)\)/bi($1)/g;
-        s/\bNewInt\(([^)]*)\)/bi($1)/g;
-        
-        # Convert yay.Tagged{Tag: t, Payload: v} to new Tagged(t, v)
-        s/yay\.Tagged\{Tag: /new Tagged(/g;
-        s/, Payload: /, /g;
-
-        # Convert yay.Reference(uri) to new Reference(uri)
-        s/yay\.Reference\(/new Reference(/g;
-
-        # Convert Go helper functions List() and Map() to lowercase
-        s/\bList\(/list(/g;
-        s/\bMap\(/map(/g;
-        
-        # Convert map[string]any{} to map()
-        s/map\[string\]any\{\}/map()/g;
-        
-        # Convert []any{} to list()
-        s/\[\]any\{\}/list()/g;
-        
-        # Convert []byte{} to bytes()
-        s/\[\]byte\{\}/bytes()/g;
-        
-        # Convert map[string]any{ to map(
-        s/map\[string\]any\{/map(/g;
-        
-        # Convert []any{ to list(
-        s/\[\]any\{/list(/g;
-        
-        # Convert []byte{ to bytes(
-        s/\[\]byte\{/bytes(/g;
-        
-        # Convert closing } to )
-        s/\}/)/g;
-        
-        # Convert "key": value to "key", value (inside map calls)
-        # This is tricky - we need to convert : to , after string keys
-        s/("(?:[^"\\]|\\.)*")\s*:\s*/$1, /g;
-        
-        # Handle \x08 -> \b and \x0c -> \f
-        s/\\x08/\\b/g;
-        s/\\x0c/\\f/g;
-    ' | tr -d '\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
-    
+    java_expr=$(perl -0pe '
+        s/Map\.of\(/map(/g;
+        s/List\.of\(/list(/g;
+        s/BigInteger\.valueOf\(/bi(/g;
+        s/new byte\[\] \{([^}]*)\}/bytes($1)/g;
+        s/\(byte\) //g;
+        s/\x08/chr(92) . "b"/ge;
+        s/\x0c/chr(92) . "f"/ge;
+    ' "$javafile" | tr -d '\n')
     echo "        FIXTURES.put(\"$basename\", $java_expr);"
 done >> "$OUTPUT"
 
@@ -136,5 +86,7 @@ cat >> "$OUTPUT" << 'FOOTER'
     }
 }
 FOOTER
+
+sed -i 's/[[:space:]]*$//' "$OUTPUT"
 
 echo "Generated $OUTPUT with fixtures"

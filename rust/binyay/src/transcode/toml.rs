@@ -64,8 +64,10 @@ pub fn encode(value: &Value) -> Result<String, String> {
 
 fn check_toml_compatibility(value: &Value) -> Result<(), String> {
     match value {
+        Value::Undefined => Err("TOML has no undefined type".to_string()),
         Value::Null => Err("TOML has no null type".to_string()),
         Value::Bytes(_) => Err("TOML has no binary data type".to_string()),
+        Value::Symbol(_) => Err("TOML has no symbol type".to_string()),
         Value::Integer(n) => {
             if n.to_i64().is_none() {
                 Err(format!("TOML integers must fit in i64; {} is too large", n))
@@ -135,7 +137,9 @@ fn toml_value_to_yay(v: &toml_edit::Value) -> Result<Value, String> {
 
 fn value_to_toml(value: &Value) -> Result<toml_edit::Item, String> {
     match value {
+        Value::Undefined => Err("TOML has no undefined type".to_string()),
         Value::Reference(_) => Err("TOML has no reference type".to_string()),
+        Value::Symbol(_) => Err("TOML has no symbol type".to_string()),
         Value::Tagged(_, _) => Err("TOML has no tagged type".to_string()),
         Value::Null => Err("TOML has no null type".to_string()),
         Value::Bool(b) => Ok(toml_edit::Item::Value(toml_edit::Value::Boolean(

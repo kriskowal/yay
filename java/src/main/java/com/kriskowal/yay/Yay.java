@@ -7,9 +7,9 @@ import java.util.regex.Pattern;
 /**
  * YAY Parser - A parser for the YAY data format.
  *
- * <p>Type mapping: - null -> null - boolean -> Boolean - big integer -> BigInteger - float64 ->
+ * <p>Type mapping: - undefined -> Undefined.INSTANCE - null -> null - boolean -> Boolean - big integer -> BigInteger - float64 ->
  * Double - string -> String - array -> List<Object> - object -> LinkedHashMap<String, Object> -
- * bytes -> byte[] - reference -> Reference
+ * bytes -> byte[] - tagged -> Tagged - reference -> Reference - symbol -> Symbol
  */
 public class Yay {
 
@@ -30,6 +30,23 @@ public class Yay {
   /** Why uri cannot be a reference's text, or null if it can (for {@link Reference}). */
   static String referenceFault(String uri) {
     return Parser.referenceFault(uri);
+  }
+
+  /** Refuse UTF-16 strings containing an unpaired surrogate at the YAY boundary. */
+  static String requireScalarString(String value) {
+    Objects.requireNonNull(value, "value");
+    for (int i = 0; i < value.length(); i++) {
+      char ch = value.charAt(i);
+      if (Character.isHighSurrogate(ch)) {
+        if (i + 1 >= value.length() || !Character.isLowSurrogate(value.charAt(i + 1))) {
+          throw new IllegalArgumentException("Illegal surrogate");
+        }
+        i++;
+      } else if (Character.isLowSurrogate(ch)) {
+        throw new IllegalArgumentException("Illegal surrogate");
+      }
+    }
+    return value;
   }
 
   // ========================================================================
@@ -366,10 +383,18 @@ public class Yay {
         throw new YayException("Unexpected leading space", filename, t.lineNum + 1, t.col + 1);
       }
 
-      // A tagged root block: the tags alone on the first line, the block below at column 0
+      // A tagged root block, or a symbol when the tags have no block below
       if (t.type == TokenType.TEXT && t.text.startsWith("(")) {
+        String tagLine = stripInlineComment(t.text, t.lineNum, t.col);
+        if (findColonOutsideQuotes(tagLine) > 0) {
+          throw new YayException("A key is a string", filename, t.lineNum + 1, t.col + 1);
+        }
         String[] rest = new String[1];
         List<String> tags = parsePrefix(t.text, 0, rest, t.lineNum, t.col);
+        if (!rest[0].isEmpty()) {
+          throw new YayException(
+              "Unexpected text after a tag", filename, t.lineNum + 1, t.col + rest[0].length());
+        }
         pos++;
         skipBreaksAndStops();
         Token b = pos < tokens.size() ? tokens.get(pos) : null;
@@ -385,8 +410,9 @@ public class Yay {
               && findColonOutsideQuotes(b.text) > 0) {
             return ensureAtEnd(wrapPrefix(parseRootObject(), tags));
           }
+          throw new YayException(PREFIX_WITHOUT_BLOCK, filename, t.lineNum + 1, t.col + 1);
         }
-        throw new YayException(PREFIX_WITHOUT_BLOCK, filename, t.lineNum + 1, t.col + 1);
+        return ensureAtEnd(symbolFromTags(tags));
       }
 
       // Check for root-level multiline object (key: value at indent 0)
@@ -536,7 +562,7 @@ public class Yay {
     // ====================================================================
 
     private static final String PREFIX_WITHOUT_BLOCK =
-        "A tag before a value needs a block below it; write the tag after an inline value";
+        "A tag before an inline value is refused; a tag alone is a symbol";
 
     /**
      * Read a tag at s[start], "(", escaped as a double-quoted string is but with \) in the place
@@ -606,7 +632,9 @@ public class Yay {
       }
       if (after != '\0' && after != ',' && after != ']' && after != '}' && after != ' ') {
         throw new YayException(
-            "Unexpected character \"" + Character.toString(s.codePointAt(i)) + "\"",
+            start == 0
+                ? "Unexpected text after a tag"
+                : "Unexpected character \"" + Character.toString(s.codePointAt(i)) + "\"",
             filename,
             lineNum + 1,
             col + i + 1);
@@ -672,6 +700,15 @@ public class Yay {
       return value;
     }
 
+    /** Read the first of a line's tags as a symbol, then the rest as suffix tags. */
+    private static Object symbolFromTags(List<String> tags) {
+      Object value = new Symbol(tags.get(0));
+      for (int k = 1; k < tags.size(); k++) {
+        value = new Tagged(tags.get(k), value);
+      }
+      return value;
+    }
+
     /** The index of the first tag at s's top level, outside quotes and inline containers, or -1. */
     private static int findTopLevelTag(String s) {
       boolean inDouble = false;
@@ -722,7 +759,16 @@ public class Yay {
     /** Parse an inline value with tags after it: the value, then its suffix. */
     private Object parseTaggedScalar(String s, int tagAt, int lineNum, int col) {
       if (tagAt == 0) {
-        throw new YayException(PREFIX_WITHOUT_BLOCK, filename, lineNum + 1, col + 1);
+        String[] rest = new String[1];
+        List<String> tags = parsePrefix(s, 0, rest, lineNum, col);
+        if (!rest[0].isEmpty()) {
+          throw new YayException(
+              "Unexpected text after a tag",
+              filename,
+              lineNum + 1,
+              col + s.length() - rest[0].length() + 1);
+        }
+        return symbolFromTags(tags);
       }
       if (s.charAt(tagAt - 1) != ' ') {
         throw new YayException(
@@ -1192,22 +1238,39 @@ public class Yay {
         return wrapPrefix(parseBlockBytes(rest, -1, listItemIndent), tags);
       }
       if (rest.isEmpty()) {
-        pos++;
-        skipBreaksAndStops();
-        Token below = pos < tokens.size() ? tokens.get(pos) : null;
+        int belowAt = pos + 1;
+        while (belowAt < tokens.size()
+            && (tokens.get(belowAt).type == TokenType.BREAK
+                || tokens.get(belowAt).type == TokenType.STOP)) {
+          belowAt++;
+        }
+        Token below = belowAt < tokens.size() ? tokens.get(belowAt) : null;
         if (below != null && below.indent > listItemIndent) {
+          if (below.type == TokenType.TEXT && below.text.startsWith("(")) {
+            throw new YayException(
+                PREFIX_WITHOUT_BLOCK, filename, next.lineNum + 1, next.col + 1);
+          }
           if (below.type == TokenType.START) {
+            pos++;
+            skipBreaksAndStops();
             return wrapPrefix(parseMultilineArrayImpl(below.indent), tags);
           }
           if (below.type == TokenType.TEXT && findColonOutsideQuotes(below.text) > 0) {
+            pos++;
+            skipBreaksAndStops();
             return wrapPrefix(parseNestedObject(listItemIndent), tags);
           }
           if (below.type == TokenType.TEXT
               && (below.text.startsWith("\"") || below.text.startsWith("'"))) {
+            pos++;
+            skipBreaksAndStops();
             String result = parseConcatenatedStrings(below.indent);
             if (result != null) return wrapPrefix(result, tags);
           }
+          throw new YayException(PREFIX_WITHOUT_BLOCK, filename, next.lineNum + 1, next.col + 1);
         }
+        pos++;
+        return symbolFromTags(tags);
       }
       throw new YayException(PREFIX_WITHOUT_BLOCK, filename, next.lineNum + 1, next.col + 1);
     }
@@ -1636,22 +1699,33 @@ public class Yay {
           throw new YayException(
               PREFIX_WITHOUT_BLOCK, filename, t.lineNum + 1, t.col + colonIdx + 3);
         }
-        // Below the root, the block must be indented under the key, or be a list at its
-        // column: a sibling item or property after `- a: (t)` is not its block
-        if (rest[0].isEmpty() && t.indent > 0) {
+        if (rest[0].isEmpty()) {
           int j = pos + 1;
           while (j < tokens.size()
               && (tokens.get(j).type == TokenType.BREAK || tokens.get(j).type == TokenType.STOP)) {
             j++;
           }
-          if (j >= tokens.size()
-              || tokens.get(j).indent < t.indent
-              || (tokens.get(j).indent == t.indent && tokens.get(j).type != TokenType.START)) {
+          Token below = j < tokens.size() ? tokens.get(j) : null;
+          if (below != null
+              && below.indent > t.indent
+              && below.type == TokenType.TEXT
+              && below.text.startsWith("(")) {
             throw new YayException(
                 PREFIX_WITHOUT_BLOCK, filename, t.lineNum + 1, t.col + colonIdx + 3);
           }
+          boolean hasBlock =
+              below != null
+                  && (below.indent > t.indent
+                      || (below.indent == t.indent && below.type == TokenType.START));
+          if (!hasBlock) {
+            pos++;
+            value = symbolFromTags(tags);
+          } else {
+            value = wrapPrefix(parsePropertyValue(t, colonIdx, rest[0]), tags);
+          }
+        } else {
+          value = wrapPrefix(parsePropertyValue(t, colonIdx, rest[0]), tags);
         }
-        value = wrapPrefix(parsePropertyValue(t, colonIdx, rest[0]), tags);
       } else {
         value = parsePropertyValue(t, colonIdx, valuePart);
       }
@@ -2243,12 +2317,21 @@ public class Yay {
         return parseTaggedScalar(s, tagAt, lineNum, col);
       }
 
+      if (s.equals("undefined")) return Undefined.INSTANCE;
       if (s.equals("null")) return null;
       if (s.equals("true")) return Boolean.TRUE;
       if (s.equals("false")) return Boolean.FALSE;
       if (s.equals("infinity")) return Double.POSITIVE_INFINITY;
       if (s.equals("-infinity")) return Double.NEGATIVE_INFINITY;
       if (s.equals("nan")) return Double.NaN;
+      if (s.startsWith("undefined") && s.length() > "undefined".length()) {
+        int at = "undefined".length();
+        throw new YayException(
+            "Unexpected character \"" + s.charAt(at) + "\"",
+            filename,
+            lineNum + 1,
+            col + at + 1);
+      }
 
       // Quoted string: closed early, with more after it, or never closed
       if (s.startsWith("\"")) {

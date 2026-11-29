@@ -108,6 +108,7 @@ fn parse_string(input: &str, yson: bool) -> Result<(Value, &str), String> {
                 let payload = &s[1..];
                 // Special float values
                 match payload {
+                    "undefined" => return Ok((Value::Undefined, rest)),
                     "NaN" => return Ok((Value::Float(f64::NAN), rest)),
                     "Infinity" => return Ok((Value::Float(f64::INFINITY), rest)),
                     "-Infinity" => return Ok((Value::Float(f64::NEG_INFINITY), rest)),
@@ -142,6 +143,7 @@ fn parse_string(input: &str, yson: bool) -> Result<(Value, &str), String> {
                     Err(e) => Err(format!("{}: {:?}", e.reason(), s)),
                 };
             }
+            '%' => return Ok((Value::Symbol(s[1..].to_string()), rest)),
             '!' => {
                 // Escaped string - remove the escape prefix
                 return Ok((Value::String(s[1..].to_string()), rest));
@@ -476,6 +478,16 @@ mod tests {
     }
 
     #[test]
+    fn test_undefined_and_hash_string() {
+        use crate::{encode, Format};
+
+        assert_eq!(parse_yson("\"#undefined\"").unwrap(), Value::Undefined);
+        let string = Value::String("#undefined".into());
+        assert_eq!(encode(&string, Format::Yson), "\"!#undefined\"");
+        assert_eq!(parse_yson(&encode(&string, Format::Yson)).unwrap(), string);
+    }
+
+    #[test]
     fn test_parse_float_infinity() {
         let result = parse_yson("\"#Infinity\"").unwrap();
         assert_eq!(result, Value::Float(f64::INFINITY));
@@ -491,6 +503,19 @@ mod tests {
     fn test_parse_escaped_string() {
         let result = parse_yson("\"!*hello\"").unwrap();
         assert_eq!(result, Value::String("*hello".into()));
+    }
+
+    #[test]
+    fn test_symbol_and_percent_string() {
+        use crate::{encode, Format};
+
+        assert_eq!(
+            parse_yson("\"%method-name\"").unwrap(),
+            Value::Symbol("method-name".into())
+        );
+        let string = Value::String("%literal".into());
+        assert_eq!(encode(&string, Format::Yson), "\"!%literal\"");
+        assert_eq!(parse_yson(&encode(&string, Format::Yson)).unwrap(), string);
     }
 
     #[test]

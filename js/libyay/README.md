@@ -43,6 +43,9 @@ Parses a YAY document string and returns the corresponding JavaScript value.
   hook sees it. A document with a reference and no hook is refused, naming
   the reference and its location; a document without references needs no
   hook. There is no default reference value.
+- `options.decodeSymbol(name)` - Turn a symbol's name into the caller's
+  value. The default is `symbol`, the symbol record below. A caller that
+  needs JavaScript registry symbols may use `name => Symbol.for(name)`.
 - `options.bytes` - How to make a byte value. The default is a plain
   `Uint8Array`. `"immutable"` makes the immutable byteArray that the locked
   `@endo/pass-style` accepts, a hardened immutable `ArrayBuffer` (that
@@ -66,6 +69,11 @@ property. The record is shallowly frozen, ready for a hardened environment to
 harden the payload and accept the result as pass data. `isTagged` recognizes
 this shape, including a value made by Endo's `makeTagged`.
 
+`tagged` refuses a tag that is not well-formed Unicode, and a payload that
+carries one anywhere: a string, a record key, or the tag or name a nested
+tagged value or symbol record holds in its non-enumerable
+`Symbol.toStringTag` ("Illegal surrogate"; see `isWellFormedString`).
+
 ```js
 import { parseYay, tagged } from 'libyay';
 
@@ -73,6 +81,25 @@ parseYay('a: 10 (s)');
 // => { a: tagged("s", 10n) }
 parseYay('(rgb)\n- 255\n- 136\n- 0');
 // => tagged("rgb", [255n, 136n, 0n])
+```
+
+### `symbol(name)`, `isSymbol(value)`
+
+A symbol is a name distinguished from a string. `symbol` returns a frozen
+record on `Object.prototype` with exactly two non-enumerable properties:
+`Symbol.for("passStyle")` is `"symbol"`, and `Symbol.toStringTag` is the
+name. `isSymbol` recognizes exactly that shape. Symbols with equal names
+compare equal under Node's deep equality, while remaining distinct from
+strings and tagged values. A name with a lone surrogate is refused
+("Illegal surrogate").
+
+```js
+import { parseYay, symbol } from 'libyay';
+
+parseYay('(method-name)');
+// => symbol("method-name")
+parseYay('(@@iterator)');
+// => symbol("@@iterator"), with no well-known-symbol rule
 ```
 
 ### `reference(uri)`, `isReference(value)`, `Reference`
@@ -113,6 +140,10 @@ URI after the hook returns, drops any alleged interface
 (`$0.Alleged: Counter`), and refuses a promise (`&0`), which YAY does not
 write.
 
+Both directions refuse a string, key, tag or symbol name that is not
+well-formed Unicode, at any depth, with the readers' message ("Illegal
+surrogate"), and both keep negative zero, which they write as `-0`.
+
 ```js
 import { makeMarshal } from '@endo/marshal';
 import { ysonToCapData } from 'libyay';
@@ -127,11 +158,29 @@ fromCapData(
 // one slot, "ocapn://a.tcp"; both items are the remotable lookup returned
 ```
 
+### `isWellFormedString(value)`
+
+Whether `value` is a string of Unicode scalar values, with no unpaired
+UTF-16 surrogate: the check YAY makes at every string boundary (the parser,
+`symbol`, `tagged`, `reference` and the CapData bridge). It has the shape
+of Endo's `isWellFormedString` in `@endo/pass-style`: `false` for any
+non-string, even one that converts to a well-formed string, then
+`String.prototype.isWellFormed`, or without it a scan by code point.
+
+## Equality, and the comparable subset
+
+Negative zero is an expressible value, distinct from zero, and libyay
+keeps it: the parser reads `-0.0` as `-0`, and the CapData bridge carries
+it. It is outside YAY's comparable subset, where equality and ordering
+are defined for keys and sorting (GRAMMAR.md); libyay has no API that
+compares or sorts values, so it has nothing to refuse.
+
 ## Type Mapping
 
 | YAY Type | JavaScript Type |
 |----------|-----------------|
 | `null` | `null` |
+| `undefined` | `undefined`; an object member holding it is an own property |
 | big integer | `bigint` |
 | float64 | `number` |
 | boolean | `boolean` |
@@ -141,6 +190,7 @@ fromCapData(
 | bytes | `Uint8Array`, or `ArrayBuffer` with `bytes: 'immutable'` |
 | tagged | Endo-shaped record from `tagged(tag, payload)` |
 | reference | the decode hook's value; `Reference` from `reference(uri)` |
+| symbol | frozen symbol record from `symbol(name)`, or the decode hook's value |
 
 # YAY Format
 

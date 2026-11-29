@@ -101,7 +101,8 @@ The parser tries `root-object` first: if the first non-blank, non-comment
 line at indent 0 contains a colon (outside quotes and outside a tag's
 parentheses) and does not start with `{`, the document is a root object.
 A tag alone on the first content line, `(tag)`, tags the root block below it,
-which begins at column 0 on the next line.
+which begins at column 0 on the next line, or, with no block below, is the root
+value, a symbol.
 Otherwise it is parsed as a single value.
 No content may follow the root value (after skipping trailing blank lines).
 
@@ -109,6 +110,7 @@ No content may follow the root value (after skipping trailing blank lines).
 
 ```
 value⟨n⟩ = null
+         | undefined
          | boolean
          | integer
          | float
@@ -118,13 +120,14 @@ value⟨n⟩ = null
          | inline-bytes
          | block-bytes⟨n⟩
          | inline-reference
+         | symbol
          | inline-array
          | inline-object
          | block-array⟨n⟩ ;
 ```
 
 Each single-line alternative (the scalars, `inline-string`, `inline-bytes`,
-`inline-reference`, `inline-array` and `inline-object`) may be followed by a `suffix` of tags,
+`inline-reference`, `symbol`, `inline-array` and `inline-object`) may be followed by a `suffix` of tags,
 before any inline comment (see [Tagged Values](#tagged-values)).
 
 Note: block objects do not appear here because they are only valid as
@@ -135,6 +138,19 @@ the value of a property or as the root document.
 ```
 null = "null" ;
 ```
+
+## Undefined
+
+The keyword `undefined` denotes absence, distinct from null.
+
+```
+undefined = "undefined" ;
+```
+
+Wherever `null` may stand as a value, `undefined` may stand too: at the root,
+as a property value, as an array item, inside an inline container and as a
+tagged value's payload. As a key, `undefined: 1` has the string key
+`"undefined"`, just as `null: 1` has the string key `"null"`.
 
 ## Booleans
 
@@ -593,6 +609,7 @@ Inline values are the subset of values permitted inside `[...]` and `{...}`:
 inline-value = inline-atom suffix ;
 
 inline-atom  = null
+             | undefined
              | boolean
              | inline-integer
              | inline-float
@@ -601,6 +618,7 @@ inline-atom  = null
              | single-quoted
              | inline-bytes
              | inline-reference
+             | symbol
              | inline-array
              | inline-object ;
 
@@ -636,6 +654,11 @@ tag-escape  = "\)" | "\\" | "\/" | "\b" | "\f"
 
 suffix      = { tag-space tag } ;            /* innermost first */
 prefix      = tag { tag-space tag } ;        /* outermost first */
+symbol      = tag ;
+tag-line    = tag { tag-space tag } ;
+              /* with a block below at the expected indent: prefix, outermost
+                 first; otherwise: symbol suffix, the first tag the symbol,
+                 the rest innermost first */
 tag-space   = SP ;                           /* YAY; MEH: { SP } */
 ```
 
@@ -678,12 +701,19 @@ doc: (markdown) `
 ```
 
 An inline value never takes a prefix (`a: (rgb) [255, 136, 0]` is
-refused), a prefix with no block below is refused, and a prefix over a
-single quoted line is refused, as `key:` over one quoted line is.
+refused), and a prefix over a single quoted line is refused, as `key:` over
+one quoted line is. A `tag-line` with a block below at the expected indent is
+a prefix, outermost first. Otherwise its first tag is a symbol and any
+remaining tags are its suffix, innermost first. A symbol is an inline value,
+so a prefix over a symbol is refused: write `a: (s) (t)`, not `a: (t)` over
+an indented `(s)`.
 
 **Several tags.** The tag nearest the payload is innermost, both ways:
 `'x' (a) (b)` is `b` around `a` around `'x'`, and `- (outer) (inner)` is
 `outer` around `inner` around the block.
+
+With no block below, the first tag on a tag line is instead a symbol and the
+rest are its suffix: `(a) (b) (c)` is `c` around `b` around the symbol `a`.
 
 **Spacing.** In YAY there is exactly one space between a value and its tag
 and between two tags. MEH accepts any run of spaces, or none, in those
@@ -726,13 +756,13 @@ reference's angle brackets.
 | After `:` (with value) | Exactly one space |
 | After `:` (no value) | Nothing before LF |
 | After `-` in list marker | Always `"- "` (dash + space) |
-| Before a tag | Exactly one space (MEH: any, or none) |
+| Before a tag, including a symbol's suffix | Exactly one space (MEH: any, or none) |
 | Digit grouping | Space between digits only |
 | BOM (U+FEFF) | Forbidden |
 
 ## Data Model
 
-YAY defines ten value types:
+YAY defines twelve value types:
 
 | Type | Description |
 |------|-------------|
@@ -746,11 +776,29 @@ YAY defines ten value types:
 | Object | Unordered map from string keys to values |
 | Tagged | A tag (a string) and one payload (any value) |
 | Reference | A URI or IRI, held as written; designates, never dereferenced |
+| Symbol | A name (a string); distinguished from a string by type, compared by content |
+| Undefined | The `undefined` keyword: absence, distinct from null |
 
-A reference is never equal to a string, nor to bytes: two references are
-equal when their text is, code point for code point, with no URI
-normalization. Where a port orders values, references come after tagged
-values, by text.
+### Equality and ordering
+
+YAY's value equality is type-sensitive and structural. A reference is never
+equal to a string or bytes: two references are equal when their text is, code
+point for code point, with no URI normalization. Two symbols are equal when
+their names are, code point for code point; a symbol is never equal to a
+string, a tag or a value of another kind. Undefined is equal only to itself:
+never to null, the string `"undefined"` or the symbol `(undefined)`. NaN is
+equal to NaN. Positive and negative zero are distinct expressible values.
+
+For use as keys or sorting operands, equality and ordering are defined only
+over YAY's **comparable subset**: every value except negative zero, and every
+container or tagged value whose contents are themselves comparable. A port
+must refuse a negative zero, including one nested at any depth, when an API
+requires a comparable value. It must not normalize negative zero to positive
+zero.
+
+Where a port orders comparable values, references come after tagged values,
+by text; symbols come after references, by name; and undefined comes last,
+after symbols.
 
 Object keys are always strings.
 Object key order is not significant; implementations may enumerate keys in

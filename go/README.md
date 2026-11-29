@@ -51,6 +51,15 @@ Parses YAY-encoded data and returns the result.
 
 Parses YAY-encoded data with a filename for error messages.
 
+### `Marshal(value any) ([]byte, error)`
+
+Writes a YAY value. It refuses invalid UTF-8 in every string, object key,
+tag, reference, and symbol name with `Illegal surrogate`.
+
+### `Undefined{}`
+
+The zero-size, comparable value for YAY `undefined`, distinct from `nil`.
+
 ### `Tagged{Tag string; Payload any}`
 
 A tagged value, `'X-1' (com.example/sku)` or a block below `key: (tag)`:
@@ -79,10 +88,22 @@ v, _ := yay.Unmarshal([]byte("<ocapn://a.tcp> (Counter)\n"))
 // {Counter ocapn://a.tcp}, a Tagged over a Reference
 ```
 
+### `Symbol{Name string}`
+
+A symbol, `(method-name)`: a name held in a comparable struct and distinct
+from a string or a tag. Symbols with the same name compare equal with `==`
+and `reflect.DeepEqual`; YAY gives no symbol name a special meaning.
+
+```go
+v, _ := yay.Unmarshal([]byte("(method-name)\n"))
+// {method-name}, a Symbol
+```
+
 ## Type Mapping
 
 | YAY Type | Go Type | Notes |
 |----------|---------|-------|
+| `undefined` | `yay.Undefined{}` | Zero-size comparable struct; distinct from `nil` |
 | `null` | `nil` | |
 | big integer | `*big.Int` | Arbitrary precision |
 | float64 | `float64` | Including `math.Inf(1)`, `math.Inf(-1)`, `math.NaN()` |
@@ -93,6 +114,7 @@ v, _ := yay.Unmarshal([]byte("<ocapn://a.tcp> (Counter)\n"))
 | bytes | `[]byte` | |
 | tagged | `yay.Tagged` | `Tagged{Tag: tag, Payload: payload}` |
 | reference | `yay.Reference` | `MustReference("https://example.com/")` |
+| symbol | `yay.Symbol` | `Symbol{Name: "method-name"}` |
 
 # YAY Format
 

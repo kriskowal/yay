@@ -1,0 +1,1 @@
+(string->symbol "a)b")

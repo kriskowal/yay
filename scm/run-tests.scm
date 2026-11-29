@@ -92,7 +92,7 @@
 ;; Fixture parsing using Scheme's read with preprocessing
 ;; ============================================================================
 ;; The .scm fixture format has some differences from standard Scheme:
-;; - 'null represents the null value (reads as (quote null), converted to 'null)
+;; - yay-null and yay-undefined name the two singleton record values
 ;; - Strings may contain \/ escape (preprocessed to / before read)
 ;; - Bytevectors are (bytevector 1 2 3)
 
@@ -119,11 +119,11 @@
 ;; Convert a Scheme value read from .scm fixture to YAY internal representation
 (define (fixture->yay-value v)
   (cond
-   ;; (quote null) -> 'null
+   ;; Older fixtures used (quote null).
    ((and (pair? v) (eq? (car v) 'quote) (eq? (cadr v) 'null))
-    'null)
-   ;; 'null symbol directly
-   ((eq? v 'null) 'null)
+    yay-null)
+   ((eq? v 'yay-null) yay-null)
+   ((eq? v 'yay-undefined) yay-undefined)
    ((boolean? v) v)
    ((number? v) v)
    ((string? v) v)
@@ -136,6 +136,9 @@
    ;; Reference: (make-reference "uri")
    ((and (pair? v) (eq? (car v) 'make-reference))
     (make-reference (cadr v)))
+   ;; Symbol: (string->symbol "name")
+   ((and (pair? v) (eq? (car v) 'string->symbol))
+    (string->symbol (cadr v)))
    ;; Vector (array)
    ((vector? v)
     (list->vector (map fixture->yay-value (vector->list v))))
@@ -440,6 +443,8 @@
            "tagged-block-item-property-flush-array"
            "tagged-block-root-array"
            "tagged-block-root-colon-in-tag"
+           "tagged-block-root-array-comment-colon"
+           "tagged-block-root-object-comment-colon"
            "tagged-block-root-object"
            "tagged-block-string-item-same-line"
            "tagged-block-string-property"
@@ -477,6 +482,33 @@
            "reference-then-comment"
            "reference-unchanged-in-strings"
            "reference-under-block-tag"
+           "symbol-beside-tagged-block"
+           "symbol-empty-property"
+           "symbol-empty"
+           "symbol-escaped"
+           "symbol-inline-array"
+           "symbol-inline-object"
+           "symbol-item-last-line"
+           "symbol-item-property-sibling-item"
+           "symbol-item-property-sibling-property"
+           "symbol-item"
+           "symbol-named-keyword"
+           "symbol-nested-item-sibling"
+           "symbol-property-sibling-property"
+           "symbol-property"
+           "symbol-root-comment"
+           "symbol-root-tagged-twice"
+           "symbol-root-tagged"
+           "symbol-root"
+           "symbol-root-comment-colon"
+           "symbol-spaces"
+           "symbol-unicode"
+           "undefined-as-key"
+           "undefined-inline"
+           "undefined-item"
+           "undefined-property"
+           "undefined-root"
+           "undefined-tagged"
            "array-item-doublequote-then-comment"
            "array-item-inline-array-then-comment"
            "array-item-inline-bytes-then-comment"
@@ -610,12 +642,9 @@
            "tagged-fused-paren-strict"
            "tagged-inline-value-over-block"
            "tagged-misindented-sibling"
-           "tagged-prefix-at-end-of-document"
-           "tagged-prefix-nested-bullet-sibling"
            "tagged-prefix-on-inline-value"
            "tagged-prefix-on-item-inline"
            "tagged-prefix-over-one-quoted-line"
-           "tagged-prefix-without-block"
            "tagged-property-block-string-text-after-backtick"
            "tagged-quote-escape-is-not-a-tag-escape"
            "tagged-root-block-indented"
@@ -627,8 +656,6 @@
            "tagged-unclosed-paren-escaped"
            "tagged-unescaped-close-paren"
            "tagged-unknown-escape"
-           "tagged-item-property-sibling-item"
-           "tagged-item-property-sibling-property"
            "untagged-item-property-sibling-item"
            "untagged-item-property-sibling-property"
            "reference-as-key"
@@ -645,6 +672,15 @@
            "reference-space-inside"
            "reference-tab-inside"
            "reference-unclosed"
+           "symbol-as-key"
+           "symbol-glued-tag"
+           "symbol-item-prefix-over-symbol"
+           "symbol-prefix-over-symbol"
+           "symbol-root-then-root-symbol"
+           "symbol-then-text"
+           "undefined-capital"
+           "undefined-glued"
+           "undefined-negative"
            "bytearray-inline-invalid-space-after-open"
            "bytearray-inline-in-array-space-after-open"
            "bytearray-inline-in-object-space-after-open"

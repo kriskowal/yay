@@ -9,7 +9,9 @@ from .errors import YaySyntaxError
 from .reference import Reference, check_uri, scheme_len
 
 
-SCALAR_KINDS = ("NULL", "BOOL", "INT", "FLOAT", "STRING", "BYTES", "REFERENCE")
+SCALAR_KINDS = (
+    "UNDEFINED", "NULL", "BOOL", "INT", "FLOAT", "STRING", "BYTES", "REFERENCE"
+)
 
 
 def trailing_text_error(source: str, line: int, col: int) -> YaySyntaxError:
@@ -54,7 +56,7 @@ class Lexer:
     - All YAY value types
     """
 
-    KEYWORDS = {"null", "true", "false", "infinity", "nan"}
+    KEYWORDS = {"undefined", "null", "true", "false", "infinity", "nan"}
 
     def __init__(self, source: str):
         self.source = source
@@ -745,7 +747,13 @@ class Lexer:
         comment begins."""
         start_line = self.line
         start_col = self.col
-        if self.pos > 0 and self.source[self.pos - 1] != "\n":
+        line_start = self.source.rfind("\n", 0, self.pos) + 1
+        at_content_line_start = not self.source[line_start : self.pos].strip(" ")
+        if (
+            self.pos > 0
+            and self.source[self.pos - 1] not in "\n["
+            and not at_content_line_start
+        ):
             if self.source[self.pos - 1] != " ":
                 raise self.error("Expected one space before a tag")
             if self.pos > 1 and self.source[self.pos - 2] == " ":
@@ -819,7 +827,15 @@ class Lexer:
         after = self.peek()
         if after == "(":
             raise self.error("Expected one space before a tag")
-        if after not in ("", "\n", ",", "]", "}", " "):
+        if after not in ("", "\n", ":", ",", "]", "}", " "):
+            if self._last_token is not None and self._last_token.kind in (
+                "INDENT",
+                "LBRACKET",
+                "COLON",
+                "DASH",
+                "COMMA",
+            ):
+                raise self.error("Unexpected text after a tag")
             raise self.error(f'Unexpected character "{after}"')
         if after == " " and self.peek(1) == " " and self.peek(2) not in ("#", "("):
             raise self.error('Unexpected space after ")"')
@@ -841,7 +857,15 @@ class Lexer:
         name = "".join(chars)
 
         # Check for keywords
-        if name == "null":
+        if name == "undefined":
+            if self.peek() == ":":
+                return Token("IDENT", name, start_line, start_col)
+            return Token("UNDEFINED", None, start_line, start_col)
+        elif name.startswith("undefined") and self.peek() != ":":
+            raise YaySyntaxError(
+                f'Unexpected character "{name[9]}"', start_line, start_col + 9
+            )
+        elif name == "null":
             return Token("NULL", None, start_line, start_col)
         elif name == "true":
             return Token("BOOL", True, start_line, start_col)

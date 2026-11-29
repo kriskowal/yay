@@ -18,11 +18,14 @@
 package yay
 
 import (
+	"bytes"
 	"encoding/hex"
 	"fmt"
 	"math"
 	"math/big"
+	"reflect"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"unicode"
@@ -37,6 +40,7 @@ import (
 //
 // The mapping between YAY and Go values is:
 //   - null -> nil
+//   - undefined -> Undefined{}
 //   - boolean -> bool
 //   - integer -> *big.Int
 //   - float -> float64 (including NaN, Infinity, -Infinity)
@@ -46,19 +50,208 @@ import (
 //   - bytes -> []byte
 //   - tagged value -> Tagged
 //   - reference -> Reference
+//   - symbol -> Symbol
 func Unmarshal(data []byte) (any, error) {
+	if !utf8.Valid(data) {
+		return nil, fmt.Errorf("Illegal surrogate")
+	}
 	return unmarshal(data, "")
 }
 
 // UnmarshalFile parses YAY-encoded data with a filename for error messages.
 func UnmarshalFile(data []byte, filename string) (any, error) {
+	if !utf8.Valid(data) {
+		return nil, fmt.Errorf("Illegal surrogate%s", locSuffix(&parseContext{filename: filename}, 0, 0))
+	}
 	return unmarshal(data, filename)
 }
 
 // Marshal returns the YAY encoding of v.
 func Marshal(v any) ([]byte, error) {
-	// TODO: implement encoder
-	return nil, fmt.Errorf("not implemented")
+	var out bytes.Buffer
+	if err := marshalValue(&out, v); err != nil {
+		return nil, err
+	}
+	return out.Bytes(), nil
+}
+
+func validString(s string) error {
+	if !utf8.ValidString(s) {
+		return fmt.Errorf("Illegal surrogate")
+	}
+	return nil
+}
+
+func writeQuoted(out *bytes.Buffer, s string) {
+	out.WriteByte('"')
+	for _, r := range s {
+		switch r {
+		case '"':
+			out.WriteString(`\"`)
+		case '\\':
+			out.WriteString(`\\`)
+		case '\n':
+			out.WriteString(`\n`)
+		case '\r':
+			out.WriteString(`\r`)
+		case '\t':
+			out.WriteString(`\t`)
+		case '\b':
+			out.WriteString(`\b`)
+		case '\f':
+			out.WriteString(`\f`)
+		default:
+			if r < 0x20 || (0x7f <= r && r <= 0x9f) {
+				fmt.Fprintf(out, `\u{%X}`, r)
+			} else {
+				out.WriteRune(r)
+			}
+		}
+	}
+	out.WriteByte('"')
+}
+
+func writeTag(out *bytes.Buffer, s string) error {
+	if err := validString(s); err != nil {
+		return err
+	}
+	out.WriteByte('(')
+	for _, r := range s {
+		switch r {
+		case ')':
+			out.WriteString(`\)`)
+		case '\\':
+			out.WriteString(`\\`)
+		case '\n':
+			out.WriteString(`\n`)
+		case '\r':
+			out.WriteString(`\r`)
+		case '\t':
+			out.WriteString(`\t`)
+		default:
+			if r < 0x20 || (0x7f <= r && r <= 0x9f) {
+				fmt.Fprintf(out, `\u{%X}`, r)
+			} else {
+				out.WriteRune(r)
+			}
+		}
+	}
+	out.WriteByte(')')
+	return nil
+}
+
+func marshalValue(out *bytes.Buffer, v any) error {
+	switch value := v.(type) {
+	case Undefined:
+		out.WriteString("undefined")
+	case nil:
+		out.WriteString("null")
+	case bool:
+		if value {
+			out.WriteString("true")
+		} else {
+			out.WriteString("false")
+		}
+	case *big.Int:
+		if value == nil {
+			out.WriteString("null")
+		} else {
+			out.WriteString(value.String())
+		}
+	case big.Int:
+		out.WriteString(value.String())
+	case float64:
+		switch {
+		case math.IsNaN(value):
+			out.WriteString("nan")
+		case math.IsInf(value, 1):
+			out.WriteString("infinity")
+		case math.IsInf(value, -1):
+			out.WriteString("-infinity")
+		default:
+			s := strconv.FormatFloat(value, 'g', -1, 64)
+			if !strings.ContainsAny(s, ".e") {
+				s += ".0"
+			}
+			out.WriteString(s)
+		}
+	case string:
+		if err := validString(value); err != nil {
+			return err
+		}
+		writeQuoted(out, value)
+	case []byte:
+		out.WriteByte('<')
+		out.WriteString(hex.EncodeToString(value))
+		out.WriteByte('>')
+	case []any:
+		out.WriteByte('[')
+		for i, item := range value {
+			if i > 0 {
+				out.WriteString(", ")
+			}
+			if err := marshalValue(out, item); err != nil {
+				return err
+			}
+		}
+		out.WriteByte(']')
+	case map[string]any:
+		keys := make([]string, 0, len(value))
+		for key := range value {
+			keys = append(keys, key)
+		}
+		sort.Strings(keys)
+		out.WriteByte('{')
+		for i, key := range keys {
+			if err := validString(key); err != nil {
+				return err
+			}
+			if i > 0 {
+				out.WriteString(", ")
+			}
+			writeQuoted(out, key)
+			out.WriteString(": ")
+			if err := marshalValue(out, value[key]); err != nil {
+				return err
+			}
+		}
+		out.WriteByte('}')
+	case Tagged:
+		if err := validString(value.Tag); err != nil {
+			return err
+		}
+		if err := marshalValue(out, value.Payload); err != nil {
+			return err
+		}
+		out.WriteByte(' ')
+		return writeTag(out, value.Tag)
+	case Reference:
+		if err := validString(value.uri); err != nil {
+			return err
+		}
+		out.WriteByte('<')
+		out.WriteString(value.uri)
+		out.WriteByte('>')
+	case Symbol:
+		return writeTag(out, value.Name)
+	default:
+		rv := reflect.ValueOf(v)
+		if rv.IsValid() && rv.Kind() == reflect.Slice {
+			out.WriteByte('[')
+			for i := 0; i < rv.Len(); i++ {
+				if i > 0 {
+					out.WriteString(", ")
+				}
+				if err := marshalValue(out, rv.Index(i).Interface()); err != nil {
+					return err
+				}
+			}
+			out.WriteByte(']')
+			return nil
+		}
+		return fmt.Errorf("cannot marshal %T as YAY", v)
+	}
+	return nil
 }
 
 // ============================================================================
@@ -484,26 +677,40 @@ func emitFinalStops(tokens []token, stack []int) []token {
 func parseRoot(tokens []token, ctx *parseContext) (any, error) {
 	i := skipBreaksAndStops(tokens, 0)
 
-	// A tagged root block: the tags alone on the first line, the block below
-	// at column 0
+	// A tag line is a prefix when a root block follows. With no block it is
+	// an inline symbol (and any remaining tags are its suffixes).
 	if i < len(tokens) && tokens[i].typ == tokenText && strings.HasPrefix(tokens[i].text, "(") {
 		t := tokens[i]
 		tags, rest, err := parsePrefix(t.text, ctx, t.lineNum, t.col)
 		if err != nil {
-			return nil, err
-		}
-		if rest != "" {
-			return nil, prefixWithoutBlock(ctx, t.lineNum, t.col)
+			value, scalarErr := parseScalar(t.text, ctx, t.lineNum, t.col)
+			if scalarErr != nil {
+				return nil, scalarErr
+			}
+			return ensureAtEnd(value, tokens, i+1, ctx)
 		}
 		j := skipBreaksAndStops(tokens, i+1)
-		if j >= len(tokens) {
-			return nil, prefixWithoutBlock(ctx, t.lineNum, t.col)
+		if rest == "" && j < len(tokens) && rootBlockStarts(tokens[j]) {
+			value, err := parseRoot(tokens[j:], ctx)
+			if err != nil {
+				return nil, err
+			}
+			return wrapPrefix(value, tags), nil
 		}
-		value, err := parseRoot(tokens[j:], ctx)
+		if rest == "" && j < len(tokens) {
+			if tokens[j].indent > 0 {
+				if tokens[j].typ == tokenText && strings.HasPrefix(tokens[j].text, "(") {
+					return nil, prefixBeforeInline(ctx, t.lineNum, t.col)
+				}
+				return nil, fmt.Errorf("Unexpected indent%s", locSuffix(ctx, tokens[j].lineNum, 0))
+			}
+			return nil, prefixBeforeInline(ctx, t.lineNum, t.col)
+		}
+		value, err := parseScalar(t.text, ctx, t.lineNum, t.col)
 		if err != nil {
 			return nil, err
 		}
-		return wrapPrefix(value, tags), nil
+		return ensureAtEnd(value, tokens, i+1, ctx)
 	}
 
 	if i >= len(tokens) {
@@ -536,6 +743,47 @@ func parseRoot(tokens []token, ctx *parseContext) (any, error) {
 		return nil, err
 	}
 	return ensureAtEnd(value, tokens, next, ctx)
+}
+
+// rootBlockStarts reports whether a token can begin the block introduced by
+// a root prefix. Inline values do not become blocks merely by appearing on
+// the next line.
+func rootBlockStarts(t token) bool {
+	if t.typ == tokenStart && t.text == "- " {
+		return true
+	}
+	if t.typ != tokenText || t.indent != 0 {
+		return false
+	}
+	if isBlockStringStart(t.text) || strings.HasPrefix(t.text, ">") {
+		return true
+	}
+	masked, _ := maskTags(t.text)
+	return findColonOutsideQuotesRaw(masked) >= 0
+}
+
+// nestedBlockAfter reports whether the next content after token i is a block
+// indented beneath parentCol, rather than an inline value on a later line.
+func nestedBlockAfter(tokens []token, i, parentCol int) (int, bool) {
+	j := skipBreaksAndStops(tokens, i+1)
+	if j >= len(tokens) {
+		return j, false
+	}
+	t := tokens[j]
+	if t.typ == tokenStart && t.text == "- " && t.indent >= parentCol {
+		return j, true
+	}
+	if t.typ != tokenText || t.indent <= parentCol {
+		return j, false
+	}
+	if isBlockStringStart(t.text) || strings.HasPrefix(t.text, ">") {
+		return j, true
+	}
+	if strings.HasPrefix(t.text, "\"") || strings.HasPrefix(t.text, "'") {
+		return j, true
+	}
+	masked, _ := maskTags(t.text)
+	return j, findColonOutsideQuotesRaw(masked) >= 0
 }
 
 // ensureAtEnd verifies no content remains after parsing.
@@ -660,6 +908,8 @@ func parseTextValue(tokens []token, i int, ctx *parseContext) (any, int, error) 
 // parseKeyword checks if s is a YAY keyword and returns its value.
 func parseKeyword(s string) (any, bool) {
 	switch s {
+	case "undefined":
+		return Undefined{}, true
 	case "null":
 		return nil, true
 	case "true":
@@ -1262,6 +1512,14 @@ func parseInlineValueStrict(s string, ctx *parseContext, lineNum, col int) (any,
 }
 
 func parseInlineAtomStrict(s string, ctx *parseContext, lineNum, col int) (any, int, error) {
+	if strings.HasPrefix(s, "(") {
+		name, n, err := parseTag(s, ctx, lineNum, col)
+		if err != nil {
+			return nil, 0, err
+		}
+		return Symbol{Name: name}, n, nil
+	}
+
 	if strings.HasPrefix(s, "[") {
 		end := findMatchingBracket(s)
 		if end < 0 {
@@ -1327,6 +1585,10 @@ func parseInlineAtomStrict(s string, ctx *parseContext, lineNum, col int) (any, 
 
 	if strings.HasPrefix(s, "null") {
 		return nil, 4, nil
+	}
+
+	if strings.HasPrefix(s, "undefined") {
+		return Undefined{}, 9, nil
 	}
 
 	if strings.HasPrefix(s, "nan") {
@@ -2064,12 +2326,18 @@ func parseArrayItem(tokens []token, i, listIndent int, ctx *parseContext) (any, 
 	if next.typ == tokenText && strings.HasPrefix(next.text, "(") {
 		tags, rest, err := parsePrefix(next.text, ctx, next.lineNum, next.col)
 		if err != nil {
-			return nil, 0, err
+			return parseArrayItemValue(tokens, i, listIndent, ctx)
 		}
 		if rest == "" {
-			j := skipBreaks(tokens, i+1)
-			if j >= len(tokens) || tokens[j].typ == tokenStop || tokens[j].indent <= listIndent {
-				return nil, 0, prefixWithoutBlock(ctx, next.lineNum, next.col)
+			j, hasBlock := nestedBlockAfter(tokens, i, listIndent)
+			if hasBlock && tokens[j].typ == tokenStart && tokens[j].text == "- " && tokens[j].indent <= listIndent {
+				hasBlock = false
+			}
+			if !hasBlock {
+				if j < len(tokens) && tokens[j].indent > listIndent {
+					return nil, 0, prefixBeforeInline(ctx, next.lineNum, next.col)
+				}
+				return parseArrayItemValue(tokens, i, listIndent, ctx)
 			}
 			value, k, err := parseArrayItem(tokens, j, listIndent, ctx)
 			if err != nil {
@@ -2078,7 +2346,7 @@ func parseArrayItem(tokens []token, i, listIndent int, ctx *parseContext) (any, 
 			return wrapPrefix(value, tags), k, nil
 		}
 		if !prefixTakes(rest) {
-			return nil, 0, prefixWithoutBlock(ctx, next.lineNum, next.col)
+			return nil, 0, prefixBeforeInline(ctx, next.lineNum, next.col)
 		}
 		retokened := append([]token(nil), tokens...)
 		retokened[i].col += len(next.text) - len(rest)
@@ -2296,16 +2564,22 @@ func parseKeyValuePair(tokens []token, i, colonIdx int, ctx *parseContext) (any,
 			return nil, 0, err
 		}
 		if !prefixTakes(rest) {
-			return nil, 0, prefixWithoutBlock(ctx, t.lineNum, valueCol)
+			return nil, 0, prefixBeforeInline(ctx, t.lineNum, valueCol)
 		}
 		// The block must be indented under the key, or be a list at its
 		// column: a sibling item or property after `- a: (t)` is not its block
 		if rest == "" {
-			j := skipBreaksAndStops(tokens, i+1)
 			keyCol := keyColumn(tokens, i)
-			if j >= len(tokens) || tokens[j].indent < keyCol ||
-				(tokens[j].indent == keyCol && tokens[j].typ != tokenStart) {
-				return nil, 0, prefixWithoutBlock(ctx, t.lineNum, valueCol)
+			j, hasBlock := nestedBlockAfter(tokens, i, keyCol)
+			if !hasBlock {
+				if j < len(tokens) && tokens[j].indent > keyCol {
+					return nil, 0, prefixBeforeInline(ctx, t.lineNum, valueCol)
+				}
+				value, scalarErr := parseScalar(valuePart, ctx, t.lineNum, valueCol)
+				if scalarErr != nil {
+					return nil, 0, scalarErr
+				}
+				return map[string]any{key: value}, i + 1, nil
 			}
 		}
 		retokened := append([]token(nil), tokens...)
@@ -2618,7 +2892,18 @@ func parseObjectPropertyValue(tokens []token, i int, t token, key, vPart string,
 			return nil, 0, err
 		}
 		if !prefixTakes(rest) {
-			return nil, 0, prefixWithoutBlock(ctx, t.lineNum, col)
+			return nil, 0, prefixBeforeInline(ctx, t.lineNum, col)
+		}
+		if rest == "" {
+			keyCol := keyColumn(tokens, i)
+			j, hasBlock := nestedBlockAfter(tokens, i, keyCol)
+			if !hasBlock {
+				if j < len(tokens) && tokens[j].indent > keyCol {
+					return nil, 0, prefixBeforeInline(ctx, t.lineNum, col)
+				}
+				value, scalarErr := parseScalar(vPart, ctx, t.lineNum, col)
+				return value, i + 1, scalarErr
+			}
 		}
 		value, next, err := parseObjectPropertyValue(tokens, i, t, key, rest, baseIndent, ctx)
 		if err != nil {
@@ -2803,7 +3088,18 @@ func parseRootObjectProperty(tokens []token, i int, t token, key, vPart string, 
 			return nil, 0, err
 		}
 		if !prefixTakes(rest) {
-			return nil, 0, prefixWithoutBlock(ctx, t.lineNum, vCol)
+			return nil, 0, prefixBeforeInline(ctx, t.lineNum, vCol)
+		}
+		if rest == "" {
+			keyCol := keyColumn(tokens, i)
+			j, hasBlock := nestedBlockAfter(tokens, i, keyCol)
+			if !hasBlock {
+				if j < len(tokens) && tokens[j].indent > keyCol {
+					return nil, 0, prefixBeforeInline(ctx, t.lineNum, vCol)
+				}
+				value, scalarErr := parseScalar(vPart, ctx, t.lineNum, vCol)
+				return value, i + 1, scalarErr
+			}
 		}
 		restCol := vCol + len(vPart) - len(rest)
 		value, next, err := parseRootObjectProperty(tokens, i, t, key, rest, restCol, ctx)
@@ -3027,7 +3323,7 @@ func parseScalar(s string, ctx *parseContext, lineNum, col int) (any, error) {
 
 	if _, p := maskTags(s); p >= 0 {
 		if p == 0 {
-			return nil, prefixWithoutBlock(ctx, lineNum, col)
+			return parseSymbolScalar(s, ctx, lineNum, col)
 		}
 		atomEnd := len(strings.TrimRight(s[:p], " "))
 		tags, n, err := parseSuffix(s[atomEnd:], ctx, lineNum, col+atomEnd)
@@ -3046,10 +3342,34 @@ func parseScalar(s string, ctx *parseContext, lineNum, col int) (any, error) {
 	return parseScalarAtom(s, ctx, lineNum, col)
 }
 
+// parseSymbolScalar reads a symbol followed by zero or more suffix tags.
+// Prefix parsing has already claimed a tag line when a block follows.
+func parseSymbolScalar(s string, ctx *parseContext, lineNum, col int) (any, error) {
+	name, n, err := parseTag(s, ctx, lineNum, col)
+	if err != nil {
+		return nil, err
+	}
+	tags, m, err := parseSuffix(s[n:], ctx, lineNum, col+n)
+	if err != nil {
+		return nil, err
+	}
+	rest := s[n+m:]
+	if rest != "" && !strings.HasPrefix(rest, "  #") {
+		if rest[0] == ':' {
+			return nil, fmt.Errorf("A key is a string%s", locSuffix(ctx, lineNum, col))
+		}
+		return nil, fmt.Errorf("Unexpected text after a tag%s", locSuffix(ctx, lineNum, col+n+m))
+	}
+	return wrapTags(Symbol{Name: name}, tags), nil
+}
+
 func parseScalarAtom(s string, ctx *parseContext, lineNum, col int) (any, error) {
 	// Keywords
 	if v, ok := parseKeyword(s); ok {
 		return v, nil
+	}
+	if strings.HasPrefix(s, "undefined") && len(s) > len("undefined") {
+		return nil, fmt.Errorf("Unexpected character \"%c\"%s", s[len("undefined")], locSuffix(ctx, lineNum, col+len("undefined")))
 	}
 
 	// Numbers (with whitespace validation)
@@ -3119,6 +3439,15 @@ func parseScalarAtom(s string, ctx *parseContext, lineNum, col int) (any, error)
 // ============================================================================
 // Tagged Values
 // ============================================================================
+
+// Symbol is a symbol: a name distinguished from a string and written as a
+// tag that annotates nothing, "(name)". Symbols are comparable by name.
+type Symbol struct {
+	Name string
+}
+
+// Undefined is YAY absence, distinct from nil (null).
+type Undefined struct{}
 
 // Tagged is a tagged value: a payload with a tag, written "payload (tag)"
 // after an inline value or "(tag)" before a block. Two tagged values are
@@ -3333,6 +3662,10 @@ func prefixTakes(rest string) bool {
 // prefixWithoutBlock is the error for a prefix that introduces no block.
 func prefixWithoutBlock(ctx *parseContext, lineNum, col int) error {
 	return fmt.Errorf("A tag before a value needs a block below it; write the tag after an inline value%s", locSuffix(ctx, lineNum, col))
+}
+
+func prefixBeforeInline(ctx *parseContext, lineNum, col int) error {
+	return fmt.Errorf("A tag before an inline value is refused; a tag alone is a symbol%s", locSuffix(ctx, lineNum, col))
 }
 
 // ============================================================================

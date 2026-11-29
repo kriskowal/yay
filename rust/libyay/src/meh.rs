@@ -114,6 +114,7 @@ pub enum ArrayItemValue {
 /// A CST value node
 #[derive(Debug, Clone)]
 pub enum CstValue {
+    Undefined,
     Null,
     Bool(bool),
     Integer(String), // Preserve original formatting (spaces)
@@ -124,6 +125,7 @@ pub enum CstValue {
     Object(CstObject),
     Tagged(Box<CstValue>, Vec<String>), // Tags after an inline value, innermost first
     Reference(String),                  // The URI, its scheme lowercased
+    Symbol(String),                     // An interned symbol's name
 }
 
 /// A string value
@@ -234,13 +236,18 @@ impl<'a> MehParser<'a> {
             }
         }
 
-        // Tags over the root need the root block below them
-        if let Some(at) = items.iter().position(|i| matches!(i, Item::Tags(..))) {
-            let has_block = items[at + 1..]
-                .iter()
-                .any(|i| !matches!(i, Item::BlankLine | Item::Comment(_)));
-            if !has_block {
-                return Err("A tag before a value needs a block below it".to_string());
+        for (at, item) in items.iter().enumerate() {
+            if matches!(item, Item::Tags(..))
+                && matches!(
+                    items[at + 1..]
+                        .iter()
+                        .find(|i| !matches!(i, Item::BlankLine | Item::Comment(_))),
+                    Some(Item::Tags(..)) | Some(Item::Value(CstValue::Symbol(_)))
+                )
+            {
+                return Err(
+                    "A tag before an inline value is refused; a tag alone is a symbol".to_string(),
+                );
             }
         }
 
@@ -398,7 +405,23 @@ impl<'a> MehParser<'a> {
             let value = if value_part.is_empty() {
                 let block = self.parse_block(indent)?;
                 if block.items.is_empty() {
-                    return Err("A tag before a value needs a block below it".to_string());
+                    return Ok(Some(Item::ArrayItem(ArrayItem {
+                        tags: Vec::new(),
+                        value: Some(ArrayItemValue::Inline(cst_symbol_from_tags(tags))),
+                        inline_comment,
+                    })));
+                }
+                if matches!(
+                    block
+                        .items
+                        .iter()
+                        .find(|i| !matches!(i, Item::BlankLine | Item::Comment(_))),
+                    Some(Item::Value(CstValue::Symbol(_)))
+                ) {
+                    return Err(
+                        "A tag before an inline value is refused; a tag alone is a symbol"
+                            .to_string(),
+                    );
                 }
                 ArrayItemValue::Block(block)
             } else if value_part == "`" || value_part.starts_with("` ") {
@@ -463,7 +486,9 @@ impl<'a> MehParser<'a> {
                 && nested_item.value.is_none()
                 && !self.flush_array_follows(indent + 2)
             {
-                return Err("A tag before a value needs a block below it".to_string());
+                nested_item.value = Some(PropertyValue::Inline(cst_symbol_from_tags(
+                    std::mem::take(&mut nested_item.tags),
+                )));
             }
             if nested_item.value.is_none() && !self.flush_array_follows(indent + 2) {
                 return Err("Expected value after property".to_string());
@@ -499,7 +524,7 @@ impl<'a> MehParser<'a> {
 
         // Check for inline comment
         let (value_str, inline_comment) = split_inline_comment(value_part);
-        let (tags, value_str) = split_prefix(value_str)?;
+        let (mut tags, value_str) = split_prefix(value_str)?;
         if !tags.is_empty()
             && !(value_str.is_empty()
                 || value_str == "`"
@@ -515,7 +540,7 @@ impl<'a> MehParser<'a> {
         self.advance_line();
 
         // Parse value
-        let value = if value_str.is_empty() {
+        let mut value = if value_str.is_empty() {
             // Check for block content
             let block = self.parse_block(indent)?;
             if block.items.is_empty() {
@@ -587,7 +612,15 @@ impl<'a> MehParser<'a> {
                 _ => false,
             };
             if single {
-                return Err("A tag before a value needs a block below it".to_string());
+                if value.is_none() {
+                    value = Some(PropertyValue::Inline(cst_symbol_from_tags(tags)));
+                    tags = Vec::new();
+                } else {
+                    return Err(
+                        "A tag before an inline value is refused; a tag alone is a symbol"
+                            .to_string(),
+                    );
+                }
             }
         }
 
@@ -853,7 +886,11 @@ impl<'a> MehParser<'a> {
         // Tags after the value, any spaces before each
         if let (_, Some(p)) = crate::parser::mask_tags(s) {
             if p == 0 {
-                return Err("A tag before an inline value; write the tag after it".to_string());
+                let (tags, rest) = split_prefix(s)?;
+                if !rest.is_empty() {
+                    return Err(format!("Unexpected text after a tag: {}", rest));
+                }
+                return Ok(cst_symbol_from_tags(tags));
             }
             let mut tags = Vec::new();
             let mut rest = &s[p..];
@@ -871,6 +908,7 @@ impl<'a> MehParser<'a> {
 
         // Keywords
         match s {
+            "undefined" => return Ok(CstValue::Undefined),
             "null" => return Ok(CstValue::Null),
             "true" => return Ok(CstValue::Bool(true)),
             "false" => return Ok(CstValue::Bool(false)),
@@ -1056,6 +1094,15 @@ fn split_prefix(s: &str) -> Result<(Vec<String>, &str), String> {
         rest = rest[n..].trim_start_matches(' ');
     }
     Ok((tags, rest))
+}
+
+fn cst_symbol_from_tags(mut tags: Vec<String>) -> CstValue {
+    let name = tags.remove(0);
+    if tags.is_empty() {
+        CstValue::Symbol(name)
+    } else {
+        CstValue::Tagged(Box::new(CstValue::Symbol(name)), tags)
+    }
 }
 
 fn find_colon_outside_quotes(s: &str) -> Option<usize> {
@@ -1580,6 +1627,7 @@ impl Transformer {
     /// Measure the formatted width of a value (for inline representation)
     fn measure_value(&self, value: &CstValue) -> usize {
         match value {
+            CstValue::Undefined => 9,
             CstValue::Null => 4,
             CstValue::Bool(true) => 4,
             CstValue::Bool(false) => 5,
@@ -1588,6 +1636,7 @@ impl Transformer {
             CstValue::String(s) => self.measure_string(s),
             CstValue::Bytes(b) => self.measure_bytes(b),
             CstValue::Reference(uri) => uri.len() + 2,
+            CstValue::Symbol(name) => crate::encode::encode_yay_tag(name).len(),
             CstValue::Array(a) => self.measure_array(a),
             CstValue::Object(o) => self.measure_object(o),
             CstValue::Tagged(v, tags) => {
@@ -1724,6 +1773,7 @@ impl Transformer {
 
     fn transform_value(&self, value: &CstValue, indent: usize) -> CstValue {
         match value {
+            CstValue::Undefined => CstValue::Undefined,
             CstValue::Null => CstValue::Null,
             CstValue::Bool(b) => CstValue::Bool(*b),
             CstValue::Integer(s) => CstValue::Integer(normalize_number_spaces(s)),
@@ -1731,6 +1781,7 @@ impl Transformer {
             CstValue::String(s) => CstValue::String(s.clone()),
             CstValue::Bytes(b) => self.transform_bytes(b, indent),
             CstValue::Reference(uri) => CstValue::Reference(uri.clone()),
+            CstValue::Symbol(name) => CstValue::Symbol(name.clone()),
             CstValue::Array(a) => self.transform_array(a, indent),
             CstValue::Object(o) => self.transform_object(o, indent),
             CstValue::Tagged(v, tags) => {
@@ -2681,6 +2732,7 @@ impl Formatter {
 
     fn format_value(&mut self, value: &CstValue) {
         match value {
+            CstValue::Undefined => self.write("undefined"),
             CstValue::Null => self.write("null"),
             CstValue::Bool(true) => self.write("true"),
             CstValue::Bool(false) => self.write("false"),
@@ -2693,6 +2745,7 @@ impl Formatter {
                 self.write(uri);
                 self.write_char('>');
             }
+            CstValue::Symbol(name) => self.write(&crate::encode::encode_yay_tag(name)),
             CstValue::Array(a) => self.format_array(a),
             CstValue::Object(o) => self.format_object(o),
             CstValue::Tagged(v, tags) => {

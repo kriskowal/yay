@@ -14,10 +14,29 @@ Like YAML and unlike JSON, YAY produces cleaner diffs because changes to a
 value do not cascade changes into the next or prior line.
 YAY has fewer surprising misfeatures than YAML.
 
-The root document may be any of the value types (null, big integer, float,
-boolean, string, array, object, bytes, tagged, or reference).
+The root document may be any of the value types (undefined, null, boolean,
+big integer, float, string, bytes, array, object, tagged, reference, or
+symbol).
 The root may use the multi-line form for values that support it: string,
 object, array and byte array.
+
+YAY has data model parity with OCapN and Endo for data: every pass-invariant
+copy data value of OCapN's data model and of Endo's passable pass styles
+(undefined, null, booleans, integers of any size, IEEE 754 binary64 floats
+with −0, NaN and the infinities, strings of Unicode scalar values, symbols,
+byte arrays, lists, string-keyed records and tagged values) has exactly one
+YAY form and round-trips without loss. YAY's references stand where
+capabilities do, as names that Endo's CapData bridge carries in its slots;
+live capabilities, promises and errors are not data at rest and stay outside
+the notation.[^well-formed-strings] [^negative-zero-comparable]
+[^endo-negative-zero]
+
+[^well-formed-strings]: Strings are well-formed Unicode, as OCapN requires
+    and Endo enforces with `ONLY_WELL_FORMED_STRINGS_PASSABLE`.
+[^negative-zero-comparable]: Negative zero remains expressible and distinct,
+    but is outside YAY's comparable subset and is refused as a key or sorting
+    operand, including when nested in a container.
+[^endo-negative-zero]: Endo's smallcaps encoder currently writes −0 as 0.
 
 [at-a-glance.yay](test/yay/at-a-glance.yay)
 ```yay

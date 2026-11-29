@@ -104,15 +104,10 @@ class Parse(unittest.TestCase):
 
     def test_refused(self):
         for bad in (
-            "(t)\n",
             "(t) 1\n",
             "(t)\n1\n",
-            "- (t)\n- 1\n",
-            "a: (t)\n",
-            "a: (t)\nb:\n  - 1\n",
             "a:\n  b: 1 (t)\n    - 1\n",
             "{a: (t) 1}\n",
-            "[(t)]\n",
             "1 (t) (u)  \n",
         ):
             with self.subTest(bad):
@@ -134,6 +129,10 @@ class Write(unittest.TestCase):
         self.assertEqual(yay.dumps(Tagged("\t\x01\x7f", 1)), "1 (\\t\\u{1}\\u{7F})")
         self.assertEqual(yay.dumps(Tagged(" (\"') ", 1)), "1 ( (\"'\\) )")
         self.assertEqual(yay.dumps(Tagged("", 1)), "1 ()")
+
+    def test_lone_surrogate_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "Illegal surrogate"):
+            yay.dumps(Tagged("a\ud800b", 1))
 
     def test_prefix_exactly_over_a_block(self):
         self.assertEqual(

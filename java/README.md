@@ -74,10 +74,21 @@ Yay.parse("<ocapn://a.tcp> (Counter)\n");
 // Tagged[tag=Counter, payload=<ocapn://a.tcp>]
 ```
 
+### `Symbol(String name)`
+
+A symbol, `(method-name)`: a record holding a name distinguished from a string. Symbols are equal
+when their names are equal; a symbol never equals a string or a tagged value.
+
+```java
+Yay.parse("(method-name)\n");
+// Symbol[name=method-name]
+```
+
 ## Type Mapping
 
 | YAY Type | Java Type | Notes |
 |----------|-----------|-------|
+| `undefined` | `Undefined.INSTANCE` | Enum singleton, distinct from `null` |
 | `null` | `null` | |
 | big integer | `BigInteger` | Arbitrary precision |
 | float64 | `Double` | Including `Double.POSITIVE_INFINITY`, `Double.NEGATIVE_INFINITY`, `Double.NaN` |
@@ -88,6 +99,7 @@ Yay.parse("<ocapn://a.tcp> (Counter)\n");
 | bytes | `byte[]` | |
 | tagged | `Tagged` | `record Tagged(String tag, Object payload)` |
 | reference | `Reference` | `record Reference(String uri)` |
+| symbol | `Symbol` | `record Symbol(String name)` |
 
 # YAY Format
 

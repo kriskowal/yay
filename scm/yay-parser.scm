@@ -3,6 +3,18 @@
 
 (use-modules (ice-9 receive) (srfi srfi-9))
 
+;; Undefined and null are distinct records, so native Scheme symbols with
+;; those names remain available to represent YAY symbols.
+(define-record-type <yay-null>
+  (%make-yay-null)
+  yay-null?)
+(define yay-null (%make-yay-null))
+
+(define-record-type <yay-undefined>
+  (%make-yay-undefined)
+  yay-undefined?)
+(define yay-undefined (%make-yay-undefined))
+
 ;; Error handling
 (define (yay-error msg)
   (error msg))
@@ -164,7 +176,7 @@
   (payload tagged-payload))
 
 (define prefix-without-block
-  "A tag before a value needs a block below it; write the tag after an inline value")
+  "A tag before an inline value is refused; a tag alone is a symbol")
 
 ;; References: a URI or IRI, held as written, without its angle brackets.
 ;; YAY never dereferences one. Two references are equal when their texts are;
@@ -321,7 +333,9 @@
             ;; After a tag: the end, an inline container going on, or one
             ;; space before another tag, a block or a comment
             (when (and after (not (memv after '(#\, #\] #\} #\space))))
-              (yay-error "Unexpected character after \")\""))
+              (if (char=? after #\()
+                  (yay-error "Expected one space before a tag")
+                  (yay-error "Unexpected text after a tag")))
             (when (and after (char=? after #\space)
                        (< (+ end 1) len)
                        (char=? (string-ref s (+ end 1)) #\space)
@@ -390,14 +404,31 @@
               (if (= depth 0) i (loop (skip-tag s i) #f depth)))
              (else (loop (+ i 1) #f depth))))))))
 
+;; Parse a tag line with no block below. Its first tag is a native, interned
+;; Scheme symbol and the remaining tags are suffixes, innermost first.
+(define (parse-symbol-line s)
+  (receive (name end) (read-tag s 0)
+    (let loop ((value (string->symbol name)) (i end))
+      (cond
+       ((= i (string-length s)) value)
+       ((not (char=? (string-ref s i) #\space))
+        (yay-error "Unexpected text after a tag"))
+       ((or (= (+ i 1) (string-length s))
+            (not (char=? (string-ref s (+ i 1)) (integer->char 40))))
+        (yay-error "Unexpected text after a tag"))
+       (else
+        (receive (tag next) (read-tag s (+ i 1))
+          (loop (make-tagged tag value) next)))))))
+
 ;; Parse an inline value with tags after it, innermost first, one space
-;; before each; parse-atom reads the value before them
+;; before each; parse-atom reads the value before them. A tag in value
+;; position is a symbol, with any later tags as suffixes.
 (define (parse-tagged parse-atom s)
   (let ((tag-at (find-top-level-tag s))
         (len (string-length s)))
     (cond
      ((not tag-at) (parse-atom s))
-     ((= tag-at 0) (yay-error prefix-without-block))
+     ((= tag-at 0) (parse-symbol-line s))
      ((not (char=? (string-ref s (- tag-at 1)) #\space))
       (yay-error "Expected one space before a tag"))
      ((and (> tag-at 1) (char=? (string-ref s (- tag-at 2)) #\space))
@@ -1204,8 +1235,9 @@
   (let ((base (if (pair? base-arg) (car base-arg) 0))
         (s (string-trim s)))
     (cond
-     ((string=? s "") 'null)
-     ((string=? s "null") 'null)
+     ((string=? s "") yay-null)
+     ((string=? s "undefined") yay-undefined)
+     ((string=? s "null") yay-null)
      ((string=? s "true") #t)
      ((string=? s "false") #f)
      ((string=? s "nan") +nan.0)
@@ -1227,7 +1259,7 @@
             ;; Not a keyword, string, or number - reject bare words
             (if (> (string-length s) 0)
                 (yay-error (string-append "Unexpected character \"" (string (string-ref s 0)) "\""))
-                'null)))))))
+                yay-null)))))))
 
 ;; Validate unquoted key characters (alphanumeric, underscore, and hyphen)
 (define (validate-unquoted-key key-raw)
@@ -1325,7 +1357,9 @@
                            (not (and (string-starts-with? rest ">")
                                      (not (string-contains? rest "<")))))
                   (yay-error prefix-without-block))
-                (list key rest tags))))))))
+                ;; Keep the original value text so a caller that finds no
+                ;; block below can read this tag line as a symbol instead.
+                (list key rest tags value-part))))))))
 
 ;; Parse scalar value
 ;; The text before an inline comment, " #" outside quotes, without the
@@ -1347,9 +1381,11 @@
            ;; Nor is a reference's
            ((skip-reference s i) => (lambda (end) (loop end #f)))
            ((and (char=? c #\#) (> i 0) (char=? (string-ref s (- i 1)) #\space))
-            ;; Two spaces before the "#"; one is refused
+            ;; Exactly two spaces before the "#".
             (when (or (< i 2) (not (char=? (string-ref s (- i 2)) #\space)))
               (yay-error "Expected two spaces before a comment"))
+            (when (and (>= i 3) (char=? (string-ref s (- i 3)) #\space))
+              (yay-error "Unexpected space before a comment"))
             (let trim ((j (- i 1)))
               (if (and (> j 0) (char=? (string-ref s (- j 1)) #\space))
                   (trim (- j 1))
@@ -1366,7 +1402,8 @@
 (define (parse-scalar-atom s . base-arg)
   (let ((base (if (pair? base-arg) (car base-arg) 0)))
   (cond
-   ((string=? s "null") 'null)
+   ((string=? s "undefined") yay-undefined)
+   ((string=? s "null") yay-null)
    ((string=? s "true") #t)
    ((string=? s "false") #f)
    ((string=? s "nan") +nan.0)
@@ -1388,7 +1425,7 @@
           ;; Not a keyword, string, or number - reject bare words
           (if (> (string-length s) 0)
               (yay-error (string-append "Unexpected character \"" (string (string-ref s 0)) "\""))
-              'null)))))))
+              yay-null)))))))
 
 ;; Main parser state
 (define (make-parser tokens)
@@ -1736,7 +1773,7 @@
 (define (parse-value-with-indent p base-indent base-offset)
   (let ((t (parser-peek p)))
     (if (not t)
-        'null
+        yay-null
         (case (token-type t)
           ((start)
            (cond
@@ -1768,9 +1805,12 @@
                (parser-advance! p)
                (parse-scalar s base-offset))
               ;; Keywords
+              ((string=? s "undefined")
+               (parser-advance! p)
+               yay-undefined)
               ((string=? s "null")
                (parser-advance! p)
-               'null)
+               yay-null)
               ((string=? s "true")
                (parser-advance! p)
                #t)
@@ -1865,7 +1905,7 @@
                             ((not next)
                              (yay-error "Expected value after property"))
                             (else
-                             (list (cons key 'null))))))
+                             (list (cons key yay-null))))))
                         ;; Empty object
                         ((string=? value-part "{}")
                          (parser-advance! p)
@@ -1915,7 +1955,7 @@
            (parse-value p -1 base-offset))
           (else
            (parser-advance! p)
-           'null)))))
+           yay-null)))))
 
 ;; Parse block string for property (handles indentation)
 (define (parse-block-string-for-property p first-line base-indent)
@@ -1994,7 +2034,8 @@
                  (kv (split-key-value s)))
             (if kv
                 (let ((key (car kv))
-                      (value-part (cadr kv)))
+                      (value-part (cadr kv))
+                      (tag-line (cadddr kv)))
                   (set! seen (claim-key key seen (token-linenum t)
                                         (if (= (token-linenum t) item-line)
                                             (+ (token-indent t) 2)
@@ -2011,13 +2052,28 @@
                     (let ((next (parser-peek p))
                           (tagged (pair? pending)))
                       (cond
+                       ;; A sibling property or item means this tag line is
+                       ;; the property's symbol value, not a block prefix.
+                       ((and tagged
+                             (or (not next)
+                                 (and (<= (token-indent next) sibling-indent)
+                                      (not (and (eq? (token-type next) 'start)
+                                                (string=? (token-text next) "-")
+                                                (= (token-indent next)
+                                                   sibling-indent))))))
+                        (set! pending '())
+                        (loop (cons (cons key (parse-symbol-line
+                                               (strip-inline-comment tag-line)))
+                                    pairs)))
                        ((and next (eq? (token-type next) 'start)
                              (string=? (token-text next) "-")
                              (>= (token-indent next) sibling-indent))
                         (let ((arr (parse-list-array-impl p (token-indent next))))
                           (loop (cons (cons key arr) pairs))))
                        ((and next (eq? (token-type next) 'text)
-                             (> (token-indent next) sibling-indent))
+                             (> (token-indent next) sibling-indent)
+                             (or (not tagged)
+                                 (find-key-colon (token-text next))))
                         (let ((obj (parse-object-block p (token-indent next))))
                           (loop (cons (cons key obj) pairs))))
                        ;; Empty value is always an error
@@ -2106,7 +2162,8 @@
                (kv (split-key-value s)))
           (if kv
               (let ((key (car kv))
-                    (value-part (cadr kv)))
+                    (value-part (cadr kv))
+                    (tag-line (cadddr kv)))
                 (set! seen (claim-key key seen (token-linenum t) (token-indent t)))
                 (set! pending (caddr kv))
                 (cond
@@ -2114,14 +2171,32 @@
                  ((string=? value-part "")
                   (parser-advance! p)
                   (parser-skip-breaks! p)
-                  (let ((next (parser-peek p)))
+                  (let ((next (parser-peek p))
+                        (tagged (pair? pending)))
                     (cond
+                     ;; With no deeper block, the tag line is the property's
+                     ;; inline symbol value; leave the sibling for this loop.
+                     ((and tagged
+                           (or (not next)
+                               (and (<= (token-indent next) base-indent)
+                                    (not (and (eq? (token-type next) 'start)
+                                              (string=? (token-text next) "-")
+                                              (= (token-indent next)
+                                                 base-indent))))))
+                      (set! pending '())
+                      (loop (cons (cons key (parse-symbol-line
+                                             (strip-inline-comment tag-line)))
+                                  pairs)))
                      ((and next (eq? (token-type next) 'start)
                            (string=? (token-text next) "-"))
                       (let ((arr (parse-list-array-impl p (token-indent next))))
                         (loop (cons (cons key arr) pairs))))
                      ((and next (eq? (token-type next) 'text)
-                           (> (token-indent next) base-indent))
+                           (> (token-indent next) base-indent)
+                           (or (not tagged)
+                               (find-key-colon (token-text next))
+                               (string-starts-with? (token-text next) "\"")
+                               (string-starts-with? (token-text next) "'")))
                       ;; Check for concatenated quoted strings first. A quoted
                       ;; line with a colon outside its quotes is a property with
                       ;; a quoted key, which opens a nested object.
@@ -2163,6 +2238,9 @@
                             (parser-advance! p)
                             (loop (cons (cons key (parse-angle-bytes (token-text next))) pairs)))
                           (yay-error "Unmatched angle bracket")))
+                     ;; A prefix may not stand over an inline symbol or
+                     ;; another inline value.
+                     (tagged (yay-error prefix-without-block))
                      ;; Empty value is always an error
                      (else
                       (yay-error "Expected value after property")))))
@@ -2227,10 +2305,11 @@
       (parser-advance! p)
       (skip-stops-and-breaks! p))))
 
-;; A list item that begins with tags: a block below the item, or a block
-;; string or block bytes on the item's line
+;; A list item that begins with tags: a block prefix when a valid block is
+;; below, or a symbol with suffix tags when there is no block.
 (define (parse-tagged-item p next list-indent)
-  (receive (tags rest) (parse-prefix (token-text next))
+  (let ((source (strip-inline-comment (token-text next))))
+  (receive (tags rest) (parse-prefix source)
     (cond
      ((bare-block-opener? rest)
       (let ((first-line (if (> (string-length rest) 2)
@@ -2246,7 +2325,7 @@
       (let ((below (parser-peek p)))
         (cond
          ((or (not below) (<= (token-indent below) list-indent))
-          (yay-error prefix-without-block))
+          (parse-symbol-line source))
          ((and (eq? (token-type below) 'start) (string=? (token-text below) "-"))
           (wrap-prefix (parse-list-array-impl p (token-indent below)) tags))
          ((and (eq? (token-type below) 'text) (find-key-colon (token-text below)))
@@ -2259,33 +2338,40 @@
                 (wrap-prefix result tags)
                 (yay-error prefix-without-block))))
          (else (yay-error prefix-without-block)))))
-     (else (yay-error prefix-without-block)))))
+     (else (parse-symbol-line source))))))
 
-;; A tagged root block: the tags alone on the first line, the block below at
-;; column 0
+;; A tag line at the root is a prefix when a root block follows at column 0;
+;; otherwise it is a symbol with suffix tags.
 (define (parse-tagged-root p t)
-  (receive (tags rest) (parse-prefix (token-text t))
-    (unless (string=? rest "")
-      (yay-error prefix-without-block))
+  (let ((source (strip-inline-comment (token-text t))))
+  (when (find-key-colon source)
+    (yay-error "A key is a string"))
+  (receive (tags rest) (parse-prefix source)
     (parser-advance! p)
     (skip-stops-and-breaks! p)
     (let* ((below (parser-peek p))
-           (value
-            (cond
-             ((or (not below) (not (= (token-indent below) 0)))
-              (yay-error prefix-without-block))
-             ((and (eq? (token-type below) 'start) (string=? (token-text below) "-"))
-              (parse-list-array p))
-             ((and (eq? (token-type below) 'text)
-                   (not (string-starts-with? (token-text below) "{"))
-                   (find-key-colon (token-text below)))
-              (parse-object-block p 0))
-             (else (yay-error prefix-without-block)))))
+           (block-array (and (string=? rest "") below
+                             (= (token-indent below) 0)
+                             (eq? (token-type below) 'start)
+                             (string=? (token-text below) "-")))
+           (block-object (and (string=? rest "") below
+                              (= (token-indent below) 0)
+                              (eq? (token-type below) 'text)
+                              (not (string-starts-with? (token-text below) "{"))
+                              (find-key-colon (token-text below))))
+           (value (cond
+                   (block-array (wrap-prefix (parse-list-array p) tags))
+                   (block-object (wrap-prefix (parse-object-block p 0) tags))
+                   (else (parse-symbol-line source)))))
       (parser-skip-breaks! p)
       (skip-stops-and-breaks! p)
-      (when (parser-peek p)
-        (yay-error "Unexpected extra content"))
-      (wrap-prefix value tags))))
+      (let ((remaining (parser-peek p)))
+        (when remaining
+          (if (and (eq? (token-type remaining) 'text)
+                   (string-starts-with? (token-text remaining) "("))
+              (yay-error prefix-without-block)
+              (yay-error "Unexpected extra content"))))
+      value))))
 
 ;; Parse root
 (define (parse-root p)
@@ -2334,7 +2420,8 @@
 ;; Convert YAY value to Scheme string representation
 (define (yay->scheme-string value)
   (cond
-   ((eq? value 'null) "'null")
+   ((yay-undefined? value) "yay-undefined")
+   ((yay-null? value) "yay-null")
    ((eq? value #t) "#t")
    ((eq? value #f) "#f")
    ((my-nan? value) "+nan.0")
@@ -2348,6 +2435,9 @@
           s
           (string-append s ".0"))))
    ((string? value) (format-scheme-string value))
+   ((symbol? value)
+    (string-append "(string->symbol "
+                   (format-scheme-string (symbol->string value)) ")"))
    ((bytevector? value)
     (format-bytevector (bytevector-bytes value)))
    ((reference? value)
@@ -2433,8 +2523,10 @@
 
 (define (yay-equal? a b)
   (cond
+   ;; Both undefined
+   ((and (yay-undefined? a) (yay-undefined? b)) #t)
    ;; Both null
-   ((and (eq? a 'null) (eq? b 'null)) #t)
+   ((and (yay-null? a) (yay-null? b)) #t)
    ;; Both booleans
    ((and (boolean? a) (boolean? b)) (eq? a b))
    ;; Both NaN (special case: NaN = NaN for YAY equality)
@@ -2443,6 +2535,9 @@
    ((and (number? a) (number? b)) (= a b))
    ;; Both strings
    ((and (string? a) (string? b)) (string=? a b))
+   ;; Both symbols: compare the interned symbols by their names.
+   ((and (symbol? a) (symbol? b))
+    (string=? (symbol->string a) (symbol->string b)))
    ;; Both bytevectors
    ((and (bytevector? a) (bytevector? b))
     (bytevector-equal? (bytevector-bytes a) (bytevector-bytes b)))

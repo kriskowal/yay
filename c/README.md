@@ -69,6 +69,7 @@ After checking for errors, use the `type` field to inspect a value and the
 ```c
 yay_value_t *v = result.value;
 switch (v->type) {
+case YAY_UNDEFINED: printf("undefined\n"); break;
 case YAY_NULL:    printf("null\n"); break;
 case YAY_BOOL:    printf("bool: %s\n", v->data.boolean ? "true" : "false"); break;
 case YAY_INT:     printf("int: %s%s\n", v->data.bigint.negative ? "-" : "", v->data.bigint.digits); break;
@@ -79,6 +80,7 @@ case YAY_ARRAY:   printf("array: %zu items\n", v->data.array.length); break;
 case YAY_OBJECT:  printf("object: %zu pairs\n", v->data.object.length); break;
 case YAY_TAGGED:  printf("tagged: (%s)\n", v->data.tagged.tag); break;
 case YAY_REFERENCE: printf("reference: <%s>\n", v->data.reference); break;
+case YAY_SYMBOL:  printf("symbol: (%s)\n", v->data.name); break;
 }
 ```
 
@@ -166,6 +168,18 @@ yay_result_t r = yay_parse("<ocapn://a.tcp> (Counter)\n", 0, NULL);
 /* r.value->type == YAY_TAGGED, its payload a YAY_REFERENCE */
 ```
 
+### Symbols
+
+A symbol, `(method-name)`, has type `YAY_SYMBOL` and its UTF-8 name in
+`data.name`. `yay_symbol(name)` makes one and copies the name. Symbols are
+equal by name; a symbol never equals a string with the same text or a tagged
+value whose tag has the same text.
+
+```c
+yay_result_t r = yay_parse("(method-name)\n", 0, NULL);
+/* r.value->type == YAY_SYMBOL, name "method-name" */
+```
+
 ## Code Generation
 
 The [`yay` CLI](../CLI.md) can generate C expressions from YAY documents:
@@ -197,6 +211,7 @@ YAY_OBJECT(
 
 | YAY Type | C Type | Notes |
 |----------|--------|-------|
+| `undefined` | `YAY_UNDEFINED` | `yay_value_t` from `yay_undefined()` |
 | `null` | `YAY_NULL` | `yay_value_t` with type `YAY_NULL` |
 | big integer | `yay_bigint_t` | String-based arbitrary precision |
 | float64 | `double` | Including `INFINITY`, `-INFINITY`, `NAN` |
@@ -207,6 +222,10 @@ YAY_OBJECT(
 | bytes | `uint8_t *` | With length field |
 | tagged | `YAY_TAGGED` | `data.tagged.tag` and `data.tagged.payload` |
 | reference | `YAY_REFERENCE` | `data.reference`, from `yay_reference(uri)` |
+| symbol | `YAY_SYMBOL` | `data.name`, from `yay_symbol(name)` |
+
+String, object-key, tag, and symbol constructors refuse invalid UTF-8,
+including UTF-8 encodings of surrogate code points.
 
 # YAY Format
 

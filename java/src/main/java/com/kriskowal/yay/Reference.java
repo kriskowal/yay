@@ -14,7 +14,7 @@ import java.util.Objects;
 public record Reference(String uri) {
 
   public Reference {
-    Objects.requireNonNull(uri, "uri");
+    Yay.requireScalarString(Objects.requireNonNull(uri, "uri"));
     String why = Yay.referenceFault(uri);
     if (why != null) {
       throw new IllegalArgumentException("Not a reference: \"" + uri + "\" (" + why + ")");

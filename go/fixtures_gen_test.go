@@ -10,6 +10,14 @@ import (
 // Helper functions for fixture expressions
 func NewInt(x int64) *big.Int { return big.NewInt(x) }
 
+func BigInt(decimal string) *big.Int {
+	n, ok := new(big.Int).SetString(decimal, 10)
+	if !ok {
+		panic("invalid fixture integer: " + decimal)
+	}
+	return n
+}
+
 func List(items ...any) []any { return items }
 
 func Map(kvs ...any) map[string]any {
@@ -141,6 +149,10 @@ var fixtures = map[string]any{
 	"bytearray-inline-named": map[string]any{
 		"data": []byte{0xb0, 0xb5, 0xc0, 0xff, 0xee, 0xfa, 0xca, 0xde},
 	},
+	"cbor-bignum-2-200":          BigInt("1606938044258990275541962092341162602522202993782792835301376"),
+	"cbor-bignum-2-64":           BigInt("18446744073709551616"),
+	"cbor-bignum-negative-2-200": BigInt("-1606938044258990275541962092341162602522202993782792835301377"),
+	"cbor-bignum-negative-2-64":  BigInt("-18446744073709551617"),
 	"inline-non-ascii-strings": map[string]any{
 		"list":   []any{"é", "x"},
 		"object": map[string]any{"a": "😀", "b": big.NewInt(1)},
@@ -474,6 +486,27 @@ var fixtures = map[string]any{
 		"a\\b":  big.NewInt(2),
 		"a\\nb": big.NewInt(3),
 	},
+	"symbol-beside-tagged-block":            map[string]any{"a": Symbol{Name: "list"}, "b": Tagged{Tag: "list", Payload: []any{big.NewInt(1)}}},
+	"symbol-empty":                          Symbol{Name: ""},
+	"symbol-empty-property":                 map[string]any{"a": Symbol{Name: ""}},
+	"symbol-escaped":                        Symbol{Name: "a)b"},
+	"symbol-inline-array":                   []any{Symbol{Name: "a"}, Tagged{Tag: "t", Payload: Symbol{Name: "b"}}, big.NewInt(1)},
+	"symbol-inline-object":                  map[string]any{"kind": Symbol{Name: "add"}, "n": big.NewInt(2)},
+	"symbol-item":                           []any{Symbol{Name: "a"}, Tagged{Tag: "t", Payload: Symbol{Name: "b"}}},
+	"symbol-item-last-line":                 []any{big.NewInt(1), Symbol{Name: "rgb"}},
+	"symbol-item-property-sibling-item":     []any{map[string]any{"a": Symbol{Name: "t"}}, big.NewInt(1)},
+	"symbol-item-property-sibling-property": []any{map[string]any{"a": Symbol{Name: "t"}, "b": big.NewInt(1)}},
+	"symbol-named-keyword":                  []any{Symbol{Name: "null"}, Symbol{Name: "undefined"}, Symbol{Name: "true"}, Symbol{Name: "nan"}},
+	"symbol-nested-item-sibling":            []any{[]any{Symbol{Name: "d"}, "e"}},
+	"symbol-property":                       map[string]any{"type": Symbol{Name: "list"}},
+	"symbol-property-sibling-property":      map[string]any{"a": Symbol{Name: "rgb"}, "b": big.NewInt(1)},
+	"symbol-root":                           Symbol{Name: "method-name"},
+	"symbol-root-comment":                   Symbol{Name: "a"},
+	"symbol-root-comment-colon":             Symbol{Name: "a"},
+	"symbol-root-tagged":                    Tagged{Tag: "tag", Payload: Symbol{Name: "symbol"}},
+	"symbol-root-tagged-twice":              Tagged{Tag: "c", Payload: Tagged{Tag: "b", Payload: Symbol{Name: "a"}}},
+	"symbol-spaces":                         Symbol{Name: " a b "},
+	"symbol-unicode":                        Symbol{Name: "méthode"},
 	"tagged-block-bytes-item-same-line": []any{
 		Tagged{Tag: "sha256", Payload: []byte{0x89, 0x50, 0x4e, 0x47}},
 	},
@@ -504,9 +537,11 @@ var fixtures = map[string]any{
 		"at":   Tagged{Tag: "point", Payload: map[string]any{"x": big.NewInt(1), "y": big.NewInt(2)}},
 		"next": big.NewInt(3),
 	},
-	"tagged-block-root-array":        Tagged{Tag: "rgb", Payload: []any{big.NewInt(255), big.NewInt(136), big.NewInt(0)}},
-	"tagged-block-root-colon-in-tag": Tagged{Tag: "match:splitRecord", Payload: []any{map[string]any{}, Tagged{Tag: "a: b", Payload: "x"}}},
-	"tagged-block-root-object":       Tagged{Tag: "point", Payload: map[string]any{"x": big.NewInt(1), "y": big.NewInt(2)}},
+	"tagged-block-root-array":                Tagged{Tag: "rgb", Payload: []any{big.NewInt(255), big.NewInt(136), big.NewInt(0)}},
+	"tagged-block-root-array-comment-colon":  Tagged{Tag: "t", Payload: []any{big.NewInt(1)}},
+	"tagged-block-root-colon-in-tag":         Tagged{Tag: "match:splitRecord", Payload: []any{map[string]any{}, Tagged{Tag: "a: b", Payload: "x"}}},
+	"tagged-block-root-object":               Tagged{Tag: "point", Payload: map[string]any{"x": big.NewInt(1), "y": big.NewInt(2)}},
+	"tagged-block-root-object-comment-colon": Tagged{Tag: "t", Payload: map[string]any{"a": big.NewInt(1)}},
 	"tagged-block-string-item-dash-line": []any{
 		Tagged{Tag: "md", Payload: "\n- not an item\n"},
 		big.NewInt(2),
@@ -616,5 +651,11 @@ var fixtures = map[string]any{
 		"i": Tagged{Tag: "\"q\"", Payload: big.NewInt(9)},
 		"j": Tagged{Tag: "a, b] }", Payload: big.NewInt(10)},
 	},
+	"undefined-as-key":         map[string]any{"undefined": big.NewInt(1)},
+	"undefined-inline":         []any{Undefined{}, map[string]any{"a": Undefined{}}},
+	"undefined-item":           []any{Undefined{}, nil},
+	"undefined-property":       map[string]any{"a": Undefined{}},
+	"undefined-root":           Undefined{},
+	"undefined-tagged":         Tagged{Tag: "t", Payload: Undefined{}},
 	"whitespace-leading-lines": big.NewInt(10),
 }
