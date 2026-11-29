@@ -14,7 +14,7 @@ import java.util.Objects;
 public record Tagged(String tag, Object payload) {
 
   public Tagged {
-    Objects.requireNonNull(tag, "tag");
+    Yay.requireScalarString(Objects.requireNonNull(tag, "tag"));
   }
 
   @Override

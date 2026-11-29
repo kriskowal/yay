@@ -230,6 +230,7 @@ public class FixturesGen {
         FIXTURES.put("symbol-nested-item-sibling", list(list(new Symbol("d"), "e")));
         FIXTURES.put("symbol-property-sibling-property", map("a", new Symbol("rgb"), "b", bi(1)));
         FIXTURES.put("symbol-property", map("type", new Symbol("list")));
+        FIXTURES.put("symbol-root-comment-colon", new Symbol("a"));
         FIXTURES.put("symbol-root-comment", new Symbol("a"));
         FIXTURES.put("symbol-root-tagged-twice", new Tagged("c", new Tagged("b", new Symbol("a"))));
         FIXTURES.put("symbol-root-tagged", new Tagged("tag", new Symbol("symbol")));
@@ -246,8 +247,10 @@ public class FixturesGen {
         FIXTURES.put("tagged-block-nested-outer-first", list(new Tagged("outer", new Tagged("inner", list(bi(1))))));
         FIXTURES.put("tagged-block-property-flush-array", map("color", new Tagged("rgb", list(bi(255), bi(136), bi(0))), "next", bi(1)));
         FIXTURES.put("tagged-block-property-object", map("at", new Tagged("point", map("x", bi(1), "y", bi(2))), "next", bi(3)));
+        FIXTURES.put("tagged-block-root-array-comment-colon", new Tagged("t", list(bi(1))));
         FIXTURES.put("tagged-block-root-array", new Tagged("rgb", list(bi(255), bi(136), bi(0))));
         FIXTURES.put("tagged-block-root-colon-in-tag", new Tagged("match:splitRecord", list(map(), new Tagged("a: b", "x"))));
+        FIXTURES.put("tagged-block-root-object-comment-colon", new Tagged("t", map("a", bi(1))));
         FIXTURES.put("tagged-block-root-object", new Tagged("point", map("x", bi(1), "y", bi(2))));
         FIXTURES.put("tagged-block-string-item-dash-line", list(new Tagged("md", "\n- not an item\n"), bi(2)));
         FIXTURES.put("tagged-block-string-item-same-line", list(new Tagged("text/markdown", "First line.\nSecond line.\n")));

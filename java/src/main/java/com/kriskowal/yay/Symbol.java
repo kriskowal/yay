@@ -10,6 +10,6 @@ import java.util.Objects;
 public record Symbol(String name) {
 
   public Symbol {
-    Objects.requireNonNull(name, "name");
+    Yay.requireScalarString(Objects.requireNonNull(name, "name"));
   }
 }

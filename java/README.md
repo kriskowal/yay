@@ -88,6 +88,7 @@ Yay.parse("(method-name)\n");
 
 | YAY Type | Java Type | Notes |
 |----------|-----------|-------|
+| `undefined` | `Undefined.INSTANCE` | Enum singleton, distinct from `null` |
 | `null` | `null` | |
 | big integer | `BigInteger` | Arbitrary precision |
 | float64 | `Double` | Including `Double.POSITIVE_INFINITY`, `Double.NEGATIVE_INFINITY`, `Double.NaN` |

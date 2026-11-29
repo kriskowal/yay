@@ -7,7 +7,7 @@ import java.util.regex.Pattern;
 /**
  * YAY Parser - A parser for the YAY data format.
  *
- * <p>Type mapping: - null -> null - boolean -> Boolean - big integer -> BigInteger - float64 ->
+ * <p>Type mapping: - undefined -> Undefined.INSTANCE - null -> null - boolean -> Boolean - big integer -> BigInteger - float64 ->
  * Double - string -> String - array -> List<Object> - object -> LinkedHashMap<String, Object> -
  * bytes -> byte[] - tagged -> Tagged - reference -> Reference - symbol -> Symbol
  */
@@ -30,6 +30,23 @@ public class Yay {
   /** Why uri cannot be a reference's text, or null if it can (for {@link Reference}). */
   static String referenceFault(String uri) {
     return Parser.referenceFault(uri);
+  }
+
+  /** Refuse UTF-16 strings containing an unpaired surrogate at the YAY boundary. */
+  static String requireScalarString(String value) {
+    Objects.requireNonNull(value, "value");
+    for (int i = 0; i < value.length(); i++) {
+      char ch = value.charAt(i);
+      if (Character.isHighSurrogate(ch)) {
+        if (i + 1 >= value.length() || !Character.isLowSurrogate(value.charAt(i + 1))) {
+          throw new IllegalArgumentException("Illegal surrogate");
+        }
+        i++;
+      } else if (Character.isLowSurrogate(ch)) {
+        throw new IllegalArgumentException("Illegal surrogate");
+      }
+    }
+    return value;
   }
 
   // ========================================================================
@@ -2300,12 +2317,21 @@ public class Yay {
         return parseTaggedScalar(s, tagAt, lineNum, col);
       }
 
+      if (s.equals("undefined")) return Undefined.INSTANCE;
       if (s.equals("null")) return null;
       if (s.equals("true")) return Boolean.TRUE;
       if (s.equals("false")) return Boolean.FALSE;
       if (s.equals("infinity")) return Double.POSITIVE_INFINITY;
       if (s.equals("-infinity")) return Double.NEGATIVE_INFINITY;
       if (s.equals("nan")) return Double.NaN;
+      if (s.startsWith("undefined") && s.length() > "undefined".length()) {
+        int at = "undefined".length();
+        throw new YayException(
+            "Unexpected character \"" + s.charAt(at) + "\"",
+            filename,
+            lineNum + 1,
+            col + at + 1);
+      }
 
       // Quoted string: closed early, with more after it, or never closed
       if (s.startsWith("\"")) {
