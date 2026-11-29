@@ -199,6 +199,55 @@ def md_inline(s):
     return g.inline_md(s)
 
 
+# The target-language selector on the language pages: the seven ports in this
+# order, JavaScript the default (the value the tour showed before it had one).
+BINDINGS = ["rust", "js", "python", "go", "c", "java", "scheme"]
+DEFAULT_BINDING = "js"
+
+
+def binding(key):
+    return next(p for p in g.PORTS if p[0] == key)
+
+
+def binding_picker():
+    """The radio group that picks a port. public/lang.js keeps the choice in
+    the URL (?lang=) and in localStorage; without it, every port shows."""
+    opts = "".join(
+        f'<label><input type="radio" name="yay-binding" value="{k}"'
+        f'{" checked" if k == DEFAULT_BINDING else ""}> {esc(binding(k)[1])}</label>'
+        for k in BINDINGS)
+    notes = "".join(
+        f'<p class="pv" data-port="{k}">The values below are what the {esc(binding(k)[1])} '
+        f'binding reads, from <code>test/{binding(k)[2]}/</code>. Its API is in '
+        f'<a href="{link(f"lib/{k}/", "api")}">YAY {VERSION} in {esc(binding(k)[1])}</a>, '
+        f'and how each YAY value maps to a {esc(binding(k)[1])} value in its '
+        f'<a href="{link(f"lib/{k}/", "values")}">Values</a> section. The YAY source of each case, '
+        f'and the prose, are the same for every port.</p>'
+        for k in BINDINGS)
+    return (f'<div class="binding"><fieldset class="port-picker rv-skip">'
+            f'<legend>Target language</legend>{opts}</fieldset>{notes}</div>')
+
+
+def tour_case(name):
+    """A valid case beside the value each of the seven ports reads; the
+    selector shows one, and without it every one shows."""
+    rel = f"yay/{name}.yay"
+    parts = [f'<div class="case yay" id="yay-{esc(name)}"><div class="name">{esc(name)}</div>',
+             '<div class="pair"><div>', f'<div class="label">{g.file_link(rel)}</div>', show_file(rel),
+             '</div><div>']
+    for k in BINDINGS:
+        _k, label, vdir, ext = binding(k)
+        vrel = f"{vdir}/{name}.{ext}"
+        parts.append(f'<div class="pv" data-port="{k}">')
+        if os.path.exists(os.path.join(TEST, vrel)):
+            parts += [f'<div class="label">{esc(label)} value: {g.file_link(vrel)}</div>', show_file(vrel)]
+        else:
+            parts.append(f'<div class="label">{esc(label)}: no expected value in the corpus for this case</div>')
+        parts.append('</div>')
+    parts.append("</div></div></div>")
+    return "".join(parts)
+
+
 def gen_tour():
     cited = set()
     for n, (slug, title, lead, forms) in enumerate(TOUR, 1):
@@ -206,13 +255,13 @@ def gen_tour():
             headings = ["Null", "Booleans"]
         else:
             headings = next(h for a, _t, _p, h, _l in g.SECTIONS if a == slug)
-        body = [f"{lead}\n"]
+        body = [f"{lead}\n", block(binding_picker()) + "\n"]
         for form, case, sentence in forms:
             if not os.path.exists(os.path.join(TEST, "yay", case + ".yay")):
                 sys.exit(f"tour case missing: test/yay/{case}.yay")
             cited.add(case)
             body.append(f"## {form}\n")
-            body.append(block(f"<p>{md_inline(sentence)}</p>" + g.yay_case(case)) + "\n")
+            body.append(block(f"<p>{md_inline(sentence)}</p>" + tour_case(case)) + "\n")
         body.append("## The grammar\n")
         grammar = "".join(f"<h4>{esc(h)}</h4>" + g.render_md(g.grammar_section(h)) for h in headings)
         body.append(block(f'<details><summary>{esc(title)} in GRAMMAR.md</summary>'

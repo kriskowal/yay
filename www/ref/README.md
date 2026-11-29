@@ -23,6 +23,14 @@ check still finds the whole corpus cited. The symbols and `undefined` pages
 are generated from their 3.0.0 corpus cases, one positive example per
 distinct form.
 
+The language pages carry a target-language selector: a radio group of the
+seven ports, JavaScript by default, that shows the chosen port's value for
+each case and a link to its library page, while the YAY and the prose stay
+shared. `public/lang.js`, loaded in `<head>` so the choice shows from the
+first paint, reads it from `?lang=` (a deep link), else from the last choice
+kept in `localStorage`, carries it on links to other language pages, and
+keeps the URL in step. Without JavaScript every port's value shows.
+
 The site is unlisted: every page carries `noindex`, there is no sitemap (no
 `site` in `astro.config.mjs`), and Pagefind search is off. Astro's telemetry
 is off in the npm scripts.
