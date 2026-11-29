@@ -1125,6 +1125,10 @@ static yay_value_t *make_expected_symbol_property(void) {
     return YAY_OBJECT("type", yay_symbol("list"));
 }
 
+static yay_value_t *make_expected_symbol_root_comment_colon(void) {
+    return yay_symbol("a");
+}
+
 static yay_value_t *make_expected_symbol_root_comment(void) {
     return yay_symbol("a");
 }
@@ -1207,12 +1211,20 @@ static yay_value_t *make_expected_tagged_block_property_object(void) {
 );
 }
 
+static yay_value_t *make_expected_tagged_block_root_array_comment_colon(void) {
+    return yay_tagged("t", YAY_ARRAY(yay_int(1)));
+}
+
 static yay_value_t *make_expected_tagged_block_root_array(void) {
     return yay_tagged("rgb", YAY_ARRAY(yay_int(255), yay_int(136), yay_int(0)));
 }
 
 static yay_value_t *make_expected_tagged_block_root_colon_in_tag(void) {
     return yay_tagged("match:splitRecord", YAY_ARRAY(yay_object(), yay_tagged("a: b", yay_string("x"))));
+}
+
+static yay_value_t *make_expected_tagged_block_root_object_comment_colon(void) {
+    return yay_tagged("t", YAY_OBJECT("a", yay_int(1)));
 }
 
 static yay_value_t *make_expected_tagged_block_root_object(void) {
@@ -1605,6 +1617,7 @@ static test_fixture_t test_fixtures[] = {
     {"symbol_nested_item_sibling", "- - (d)\n  - 'e'\n", make_expected_symbol_nested_item_sibling},
     {"symbol_property_sibling_property", "a: (rgb)\nb: 1\n", make_expected_symbol_property_sibling_property},
     {"symbol_property", "type: (list)\n", make_expected_symbol_property},
+    {"symbol_root_comment_colon", "(a)  # note: here\n", make_expected_symbol_root_comment_colon},
     {"symbol_root_comment", "(a)  # note\n\n", make_expected_symbol_root_comment},
     {"symbol_root_tagged_twice", "(a) (b) (c)\n", make_expected_symbol_root_tagged_twice},
     {"symbol_root_tagged", "(symbol) (tag)\n", make_expected_symbol_root_tagged},
@@ -1621,8 +1634,10 @@ static test_fixture_t test_fixtures[] = {
     {"tagged_block_nested_outer_first", "- (outer) (inner)\n  - 1\n", make_expected_tagged_block_nested_outer_first},
     {"tagged_block_property_flush_array", "color: (rgb)\n- 255\n- 136\n- 0\nnext: 1\n", make_expected_tagged_block_property_flush_array},
     {"tagged_block_property_object", "at: (point)\n  x: 1\n  y: 2\nnext: 3\n", make_expected_tagged_block_property_object},
+    {"tagged_block_root_array_comment_colon", "(t)  # note: x\n- 1\n", make_expected_tagged_block_root_array_comment_colon},
     {"tagged_block_root_array", "(rgb)\n- 255\n- 136\n- 0\n", make_expected_tagged_block_root_array},
     {"tagged_block_root_colon_in_tag", "(match:splitRecord)\n- {}\n- 'x' (a: b)\n", make_expected_tagged_block_root_colon_in_tag},
+    {"tagged_block_root_object_comment_colon", "(t)  # a: b\na: 1\n", make_expected_tagged_block_root_object_comment_colon},
     {"tagged_block_root_object", "(point)\nx: 1\ny: 2\n", make_expected_tagged_block_root_object},
     {"tagged_block_string_item_dash_line", "- (md) `\n  - not an item\n- 2\n", make_expected_tagged_block_string_item_dash_line},
     {"tagged_block_string_item_same_line", "- (text/markdown) ` First line.\n    Second line.\n", make_expected_tagged_block_string_item_same_line},
@@ -1654,7 +1669,7 @@ static test_fixture_t test_fixtures[] = {
     {NULL, NULL, NULL}
 };
 
-#define TEST_FIXTURE_COUNT 237
+#define TEST_FIXTURE_COUNT 240
 
 static error_fixture_t error_fixtures[] = {
     {"array_as_key", "array-as-key.nay", "[1]: 2\n", 7, "Unexpected character \":\" at 1:4 of <array-as-key.nay>"},

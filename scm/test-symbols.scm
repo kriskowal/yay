@@ -77,7 +77,7 @@
 (define (test-valid-corpus)
   (let ((names (filter (lambda (name) (symbol-file? name ".yay"))
                        (scandir yay-dir))))
-    (check (= (length names) 20) "all 20 symbol YAY cases discovered")
+    (check (= (length names) 21) "all 21 symbol YAY cases discovered")
     (for-each
      (lambda (name)
        (let* ((base (without-ext name ".yay"))
