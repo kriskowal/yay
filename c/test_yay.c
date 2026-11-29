@@ -3,7 +3,7 @@
  *
  * This program runs all test fixtures and compares parsed results
  * against expected values. It also tests error cases, then the suites in
- * test_suites.h (tagged values, references).
+ * test_suites.h (tagged values, references, symbols).
  */
 
 #include <stdio.h>
@@ -40,6 +40,7 @@ typedef struct {
 static const test_suite_t test_suites[] = {
     {"tagged", test_tagged},
     {"references", test_references},
+    {"symbols", test_symbols},
     {NULL, NULL},
 };
 

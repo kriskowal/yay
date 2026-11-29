@@ -250,6 +250,15 @@ yay_value_t *yay_tagged(const char *tag, yay_value_t *payload) {
     return v;
 }
 
+yay_value_t *yay_symbol(const char *name) {
+    yay_value_t *v = calloc(1, sizeof(yay_value_t));
+    if (v) {
+        v->type = YAY_SYMBOL;
+        v->data.name = str_dup(name);
+    }
+    return v;
+}
+
 yay_value_t *yay_array_push(yay_value_t *array, yay_value_t *item) {
     if (!array || array->type != YAY_ARRAY) return array;
     
@@ -326,6 +335,9 @@ void yay_free(yay_value_t *value) {
         case YAY_REFERENCE:
             free(value->data.reference);
             break;
+        case YAY_SYMBOL:
+            free(value->data.name);
+            break;
         case YAY_BYTES:
             free(value->data.bytes.data);
             break;
@@ -390,6 +402,9 @@ bool yay_equal(const yay_value_t *a, const yay_value_t *b) {
         case YAY_REFERENCE:
             /* By text, never equal to a string */
             return strcmp(a->data.reference, b->data.reference) == 0;
+        case YAY_SYMBOL:
+            /* By name, never equal to a string or a tagged value */
+            return strcmp(a->data.name, b->data.name) == 0;
         case YAY_BYTES:
             if (a->data.bytes.length != b->data.bytes.length) return false;
             return memcmp(a->data.bytes.data, b->data.bytes.data, 
@@ -517,6 +532,11 @@ static void value_to_string_impl(const yay_value_t *v, char **buf,
             append_str(buf, len, cap, "<");
             append_str(buf, len, cap, v->data.reference);
             append_str(buf, len, cap, ">");
+            break;
+        case YAY_SYMBOL:
+            append_str(buf, len, cap, "(");
+            append_str(buf, len, cap, v->data.name);
+            append_str(buf, len, cap, ")");
             break;
     }
 }
@@ -1167,7 +1187,7 @@ static yay_value_t *parse_double_quoted_string(parse_ctx_t *ctx, const char *s,
  * ============================================================================ */
 
 #define PREFIX_WITHOUT_BLOCK \
-    "A tag before a value needs a block below it; write the tag after an inline value"
+    "A tag before an inline value is refused; a tag alone is a symbol"
 
 /* The length of the UTF-8 sequence a lead byte begins */
 static int utf8_len(unsigned char c) {
@@ -1302,6 +1322,28 @@ static char *read_tag(parse_ctx_t *ctx, const char *s, size_t *consumed,
     buf[n] = '\0';
     *consumed = i;
     return buf;
+}
+
+/* Read a symbol from the tag syntax. When a tag is being used as a value,
+ * text fused after its close is described in terms of that tag rather than
+ * as an arbitrary unexpected character. */
+static yay_value_t *parse_symbol(parse_ctx_t *ctx, const char *s,
+                                 size_t *consumed, int line_num, int col) {
+    char *name = read_tag(ctx, s, consumed, line_num, col);
+    if (!name) {
+        if (ctx->error &&
+            strncmp(ctx->error->message, "Unexpected character", 20) == 0) {
+            int error_line = ctx->error->line - 1;
+            int error_col = ctx->error->column - 1;
+            yay_error_free(ctx->error);
+            ctx->error = make_error(ctx, error_line, error_col,
+                                    "Unexpected text after a tag");
+        }
+        return NULL;
+    }
+    yay_value_t *value = yay_symbol(name);
+    free(name);
+    return value;
 }
 
 /* Wrap a value in the tags after it, at s, innermost first: each " (tag)".
@@ -2818,6 +2860,10 @@ static yay_value_t *parse_inline_atom_body(parse_ctx_t *ctx, const char *s,
         return obj;
     }
     
+    if (s[0] == '(') {
+        return parse_symbol(ctx, s, consumed, line_num, col);
+    }
+
     if (is_reference_start(s)) {
         return parse_reference(ctx, s, consumed, line_num, col);
     }
@@ -2963,17 +3009,15 @@ static int check_comment_spacing(parse_ctx_t *ctx, const char *s, size_t hash,
     return 1;
 }
 
-/* Strip an inline comment from a value, in place. A comment after a value
- * takes two spaces before its "#"; one space is refused, and then this
- * returns 0 with ctx->error set. */
-static int strip_inline_comment(parse_ctx_t *ctx, char *s, int line_num,
-                                int col) {
+/* The index of the "#" that begins an inline comment in s, outside quotes,
+ * tags and references, or -1 when s has none. */
+static int find_inline_comment(const char *s) {
     int in_double = 0;
     int in_single = 0;
     int in_tag = 0;
     int escape = 0;
     
-    for (char *p = s; *p; p++) {
+    for (const char *p = s; *p; p++) {
         if (escape) {
             escape = 0;
             continue;
@@ -2995,16 +3039,26 @@ static int strip_inline_comment(parse_ctx_t *ctx, char *s, int line_num,
         } else if (*p == '\'' && !in_double) {
             in_single = !in_single;
         } else if (*p == '#' && !in_double && !in_single) {
-            if (!check_comment_spacing(ctx, s, (size_t)(p - s), line_num, col)) {
-                return 0;
-            }
-            /* Trim trailing whitespace before comment */
-            char *end = p;
-            while (end > s && *(end-1) == ' ') end--;
-            *end = '\0';
-            return 1;
+            return (int)(p - s);
         }
     }
+    return -1;
+}
+
+/* Strip an inline comment from a value, in place. A comment after a value
+ * takes two spaces before its "#"; one space is refused, and then this
+ * returns 0 with ctx->error set. */
+static int strip_inline_comment(parse_ctx_t *ctx, char *s, int line_num,
+                                int col) {
+    int hash = find_inline_comment(s);
+    if (hash < 0) return 1;
+    if (!check_comment_spacing(ctx, s, (size_t)hash, line_num, col)) {
+        return 0;
+    }
+    /* Trim trailing whitespace before comment */
+    char *end = s + hash;
+    while (end > s && *(end-1) == ' ') end--;
+    *end = '\0';
     return 1;
 }
 
@@ -3023,6 +3077,21 @@ static yay_value_t *parse_scalar(parse_ctx_t *ctx, const char *s,
         free(s_copy);
         return NULL;
     }
+    /* A tag in value position is a symbol. Further tags are its suffix. */
+    if (s_copy[0] == '(') {
+        size_t consumed = 0;
+        yay_value_t *result = parse_inline_value_impl(ctx, s_copy, &consumed,
+                                                       line_num, col);
+        if (result && s_copy[consumed] != '\0') {
+            ctx->error = make_error(ctx, line_num, col + (int)consumed,
+                                    "Unexpected text after a tag");
+            yay_free(result);
+            result = NULL;
+        }
+        free(s_copy);
+        return result;
+    }
+
     int tag_at = find_top_level_tag(s_copy);
     if (tag_at < 0) {
         yay_value_t *result = parse_scalar_impl(ctx, s_copy, line_num, col);
@@ -3186,6 +3255,28 @@ static yay_value_t *parse_object_property_value(parse_ctx_t *ctx, size_t *idx,
             free_tags(tags, count);
             ctx->error = make_error(ctx, t->line_num, v_col, PREFIX_WITHOUT_BLOCK);
             return NULL;
+        }
+        size_t j = skip_breaks_and_stops(ctx, *idx + 1);
+        token_t *below = j < ctx->token_count ? &ctx->tokens[j] : NULL;
+        bool block_below = rest[0] == '\0' && below &&
+            ((below->type == TOKEN_START &&
+              strcmp(below->text, "- ") == 0 && below->indent >= key_col) ||
+             (below->type == TOKEN_TEXT && below->indent > key_col &&
+              (find_colon_outside_quotes(below->text) >= 0 ||
+               below->text[0] == '"' || below->text[0] == '\'')));
+
+        /* With no block at the expected indent, this tag line is an inline
+         * symbol (and any later tags are its suffix). */
+        if (!block_leader && !block_below) {
+            if (below && below->indent > key_col) {
+                free_tags(tags, count);
+                ctx->error = make_error(ctx, t->line_num, v_col,
+                                        PREFIX_WITHOUT_BLOCK);
+                return NULL;
+            }
+            free_tags(tags, count);
+            (*idx)++;
+            return parse_scalar(ctx, v_part, t->line_num, v_col);
         }
         /* Below the root, the block must be indented under the key, or be a
          * list at its column: a sibling item or property after `- a: (t)` is
@@ -3535,6 +3626,9 @@ static yay_value_t *parse_tagged_item(parse_ctx_t *ctx, size_t *idx,
     if (count < 0) return NULL;
     if (rest[0] == '#') rest = "";
     yay_value_t *value = NULL;
+    bool same_line_block = strcmp(rest, "`") == 0 ||
+                           (rest[0] == '`' && rest[1] == ' ') ||
+                           (rest[0] == '>' && !strchr(rest, '<'));
     if (strcmp(rest, "`") == 0 || (rest[0] == '`' && rest[1] == ' ')) {
         const char *first_line = strlen(rest) > 2 ? rest + 2 : "";
         value = parse_block_string_impl(ctx, idx, first_line, list_indent, false);
@@ -3561,6 +3655,19 @@ static yay_value_t *parse_tagged_item(parse_ctx_t *ctx, size_t *idx,
                 *idx = j;
                 value = parse_concatenated_strings(ctx, idx, below->indent);
             }
+        }
+    }
+    if (!value && !ctx->error && !same_line_block && rest[0] == '\0') {
+        size_t j = skip_breaks_and_stops(ctx, *idx + 1);
+        token_t *below = j < ctx->token_count ? &ctx->tokens[j] : NULL;
+        if (below && below->indent > list_indent) {
+            ctx->error = make_error(ctx, next->line_num, next->col,
+                                    PREFIX_WITHOUT_BLOCK);
+        } else {
+            free_tags(tags, count);
+            value = parse_scalar(ctx, next->text, next->line_num, next->col);
+            if (value) (*idx)++;
+            return value;
         }
     }
     if (!value) {
@@ -3649,7 +3756,6 @@ static yay_value_t *parse_multiline_array_impl(parse_ctx_t *ctx, size_t *idx, in
                 (*idx)++;
                 *idx = skip_breaks(ctx, *idx);
                 if (*idx >= ctx->token_count) break;
-                
                 yay_value_t *sub_val = parse_value(ctx, idx);
                 if (ctx->error) {
                     yay_free(nested);
@@ -3907,6 +4013,21 @@ static yay_value_t *parse_root(parse_ctx_t *ctx) {
     char **tags = NULL;
     int tag_count = 0;
     if (t->type == TOKEN_TEXT && t->text[0] == '(') {
+        /* A colon is a key's only before the line's comment, if any */
+        int colon = find_colon_outside_quotes(t->text);
+        int hash = find_inline_comment(t->text);
+        if (colon >= 0 && (hash < 0 || colon < hash)) {
+            ctx->error = make_error(ctx, t->line_num, t->col,
+                                    "A key is a string");
+            return NULL;
+        }
+        size_t probe_consumed = 0;
+        yay_value_t *probe = parse_symbol(ctx, t->text, &probe_consumed,
+                                          t->line_num, t->col);
+        if (!probe) return NULL;
+        yay_free(probe);
+        size_t tag_line = i;
+        token_t *tag_token = t;
         const char *rest;
         tag_count = parse_prefix(ctx, t->text, &tags, &rest, t->line_num, t->col);
         if (tag_count < 0) return NULL;
@@ -3920,18 +4041,29 @@ static yay_value_t *parse_root(parse_ctx_t *ctx) {
             ctx->error = make_error(ctx, t->line_num, 0, "Unexpected indent");
             return NULL;
         }
-        if (rest[0] != '\0' || !t || t->indent != 0 ||
-            !((t->type == TOKEN_START && strcmp(t->text, "- ") == 0) ||
-              (t->type == TOKEN_TEXT && t->text[0] != '{' &&
-               find_colon_outside_quotes(t->text) >= 0))) {
+        bool block_below = rest[0] == '\0' && t && t->indent == 0 &&
+            ((t->type == TOKEN_START && strcmp(t->text, "- ") == 0) ||
+             (t->type == TOKEN_TEXT && t->text[0] != '{' &&
+              find_colon_outside_quotes(t->text) >= 0));
+        if (!block_below && t) {
             free_tags(tags, tag_count);
             ctx->error = make_error(ctx, line_num, col, PREFIX_WITHOUT_BLOCK);
             return NULL;
         }
+        if (!block_below) {
+            free_tags(tags, tag_count);
+            tags = NULL;
+            tag_count = 0;
+            i = tag_line;
+            t = tag_token;
+        }
     }
     
-    /* Detect root object (key: value at indent 0, not inline object or array) */
+    /* Detect root object (key: value at indent 0, not inline object or array).
+     * A root tag line with no block below is a symbol: a colon before its
+     * comment was refused above, and one inside its comment is not a key's. */
     if (t->type == TOKEN_TEXT && t->text[0] != '{' && t->text[0] != '[' &&
+        t->text[0] != '(' &&
         find_colon_outside_quotes(t->text) >= 0 && t->indent == 0) {
         yay_value_t *value = parse_root_object(ctx, &i);
         if (ctx->error) {

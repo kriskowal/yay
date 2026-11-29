@@ -8,5 +8,6 @@
 
 int test_tagged(void);
 int test_references(void);
+int test_symbols(void);
 
 #endif
