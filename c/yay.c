@@ -4013,8 +4013,10 @@ static yay_value_t *parse_root(parse_ctx_t *ctx) {
     char **tags = NULL;
     int tag_count = 0;
     if (t->type == TOKEN_TEXT && t->text[0] == '(') {
+        /* A colon is a key's only before the line's comment, if any */
         int colon = find_colon_outside_quotes(t->text);
-        if (colon >= 0) {
+        int hash = find_inline_comment(t->text);
+        if (colon >= 0 && (hash < 0 || colon < hash)) {
             ctx->error = make_error(ctx, t->line_num, t->col,
                                     "A key is a string");
             return NULL;
@@ -4057,8 +4059,11 @@ static yay_value_t *parse_root(parse_ctx_t *ctx) {
         }
     }
     
-    /* Detect root object (key: value at indent 0, not inline object or array) */
+    /* Detect root object (key: value at indent 0, not inline object or array).
+     * A root tag line with no block below is a symbol: a colon before its
+     * comment was refused above, and one inside its comment is not a key's. */
     if (t->type == TOKEN_TEXT && t->text[0] != '{' && t->text[0] != '[' &&
+        t->text[0] != '(' &&
         find_colon_outside_quotes(t->text) >= 0 && t->indent == 0) {
         yay_value_t *value = parse_root_object(ctx, &i);
         if (ctx->error) {
