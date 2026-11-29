@@ -64,6 +64,20 @@ well-formed percent-encodings).
 ;; #<tagged tag: "Counter" payload: #<reference uri: "ocapn://a.tcp">>
 ```
 
+### Symbols
+
+A symbol, `(method-name)`, is a native interned Scheme symbol made with
+`string->symbol`. Two symbols with the same name are equal by name; a symbol
+never equals a string or a tagged value with the same text.
+
+```scheme
+(parse-yay "(method-name)\n")
+;; method-name
+
+(parse-yay "(symbol) (tag)\n")
+;; #<tagged tag: "tag" payload: symbol>
+```
+
 ## Type Mapping
 
 | YAY Type | Scheme Type | Notes |
@@ -78,6 +92,7 @@ well-formed percent-encodings).
 | bytes | tagged list | `(bytevector b1 b2 ...)` |
 | tagged | record `tagged` | `(make-tagged tag payload)` |
 | reference | record `reference` | `(make-reference uri)` |
+| symbol | native interned symbol | `(string->symbol name)` |
 
 # YAY Format
 

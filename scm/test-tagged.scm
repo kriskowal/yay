@@ -69,7 +69,7 @@
    (lambda (source)
      (check (refused? source) (string-append "refused: " source)))
    '("a: 1 (x\\\"y)\n" "a: 1 (x\\(y)\n" "a: 1 (x\n" "a: 1  (t)\n" "a: 1 (t)  b\n"
-     "a: (t)\n" "- (t) 1\n" "(t)\n1\n" "a: [1(t)]\n" "a: {b: 'x'(t)}\n")))
+     "- (t) 1\n" "(t)\n1\n" "a: [1(t)]\n" "a: {b: 'x'(t)}\n")))
 
 (test-model)
 (test-escapes-and-nesting)
