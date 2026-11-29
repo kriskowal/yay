@@ -34,11 +34,13 @@ nothing: `(method-name)` at the root, `type: (list)` as a property value,
 block below at the expected indent remains a tagged block; without one, its
 first tag is a symbol and the rest are suffix tags. Symbols include the empty
 name `()`, use a tag's characters and escapes, and have no special `@@`
-meaning. SHON gains `-S name`. YSON and JSON write `%name`; YAML and TOML
-refuse symbols. CBOR carries a symbol as registered tag 280 over its name.
-Every port uses its native or named symbol model; JavaScript's default is the
-frozen Endo-compatible symbol record, avoiding global-registry stuffing while
-supporting deep equality.
+meaning. MEH accepts the same forms with any run of spaces, or no space,
+between a symbol and its suffix tags. SHON gains `-S name`. YSON and JSON write
+`%name`; YAML and TOML refuse symbols. CBOR carries a symbol as registered tag
+280 over its name. Rust uses `Value::Symbol(String)`; JavaScript uses the frozen
+Endo-compatible symbol record; Python uses the frozen `Symbol` dataclass; Go
+uses `yay.Symbol{Name: ...}`; C uses `YAY_SYMBOL` with `data.name`; Java uses
+`record Symbol(String name)`; and Scheme uses native interned symbols.
 
 **Tagged values.** YAY gains a ninth kind of value: a tag, which is any
 string, and one payload, which is any value, as Endo's `makeTagged`,

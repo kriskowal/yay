@@ -1167,8 +1167,7 @@ fn parse_inline_atom(
     col: usize,
 ) -> Result<(Value, usize)> {
     if s.starts_with('(') {
-        let (name, n) = parse_tag(s, ctx, line_num, col)?;
-        return Ok((Value::Symbol(name), n));
+        return parse_inline_symbol(s, ctx, line_num, col);
     }
 
     if s.starts_with('[') {
@@ -1238,6 +1237,19 @@ fn parse_inline_atom(
     }
 
     parse_inline_number(s)
+}
+
+/// Parse a symbol in an inline expression outside the recursive inline-value
+/// frame. Keeping the owned name out of that frame leaves enough stack for
+/// the promised 256 levels of arrays and objects in debug builds.
+fn parse_inline_symbol(
+    s: &str,
+    ctx: &ParseContext,
+    line_num: usize,
+    col: usize,
+) -> Result<(Value, usize)> {
+    let (name, n) = parse_tag(s, ctx, line_num, col)?;
+    Ok((Value::Symbol(name), n))
 }
 
 /// Parse hex content from inside angle brackets.
