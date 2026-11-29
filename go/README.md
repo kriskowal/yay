@@ -51,6 +51,15 @@ Parses YAY-encoded data and returns the result.
 
 Parses YAY-encoded data with a filename for error messages.
 
+### `Marshal(value any) ([]byte, error)`
+
+Writes a YAY value. It refuses invalid UTF-8 in every string, object key,
+tag, reference, and symbol name with `Illegal surrogate`.
+
+### `Undefined{}`
+
+The zero-size, comparable value for YAY `undefined`, distinct from `nil`.
+
 ### `Tagged{Tag string; Payload any}`
 
 A tagged value, `'X-1' (com.example/sku)` or a block below `key: (tag)`:
@@ -94,6 +103,7 @@ v, _ := yay.Unmarshal([]byte("(method-name)\n"))
 
 | YAY Type | Go Type | Notes |
 |----------|---------|-------|
+| `undefined` | `yay.Undefined{}` | Zero-size comparable struct; distinct from `nil` |
 | `null` | `nil` | |
 | big integer | `*big.Int` | Arbitrary precision |
 | float64 | `float64` | Including `math.Inf(1)`, `math.Inf(-1)`, `math.NaN()` |

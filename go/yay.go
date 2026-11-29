@@ -18,11 +18,14 @@
 package yay
 
 import (
+	"bytes"
 	"encoding/hex"
 	"fmt"
 	"math"
 	"math/big"
+	"reflect"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"unicode"
@@ -37,6 +40,7 @@ import (
 //
 // The mapping between YAY and Go values is:
 //   - null -> nil
+//   - undefined -> Undefined{}
 //   - boolean -> bool
 //   - integer -> *big.Int
 //   - float -> float64 (including NaN, Infinity, -Infinity)
@@ -48,18 +52,206 @@ import (
 //   - reference -> Reference
 //   - symbol -> Symbol
 func Unmarshal(data []byte) (any, error) {
+	if !utf8.Valid(data) {
+		return nil, fmt.Errorf("Illegal surrogate")
+	}
 	return unmarshal(data, "")
 }
 
 // UnmarshalFile parses YAY-encoded data with a filename for error messages.
 func UnmarshalFile(data []byte, filename string) (any, error) {
+	if !utf8.Valid(data) {
+		return nil, fmt.Errorf("Illegal surrogate%s", locSuffix(&parseContext{filename: filename}, 0, 0))
+	}
 	return unmarshal(data, filename)
 }
 
 // Marshal returns the YAY encoding of v.
 func Marshal(v any) ([]byte, error) {
-	// TODO: implement encoder
-	return nil, fmt.Errorf("not implemented")
+	var out bytes.Buffer
+	if err := marshalValue(&out, v); err != nil {
+		return nil, err
+	}
+	return out.Bytes(), nil
+}
+
+func validString(s string) error {
+	if !utf8.ValidString(s) {
+		return fmt.Errorf("Illegal surrogate")
+	}
+	return nil
+}
+
+func writeQuoted(out *bytes.Buffer, s string) {
+	out.WriteByte('"')
+	for _, r := range s {
+		switch r {
+		case '"':
+			out.WriteString(`\"`)
+		case '\\':
+			out.WriteString(`\\`)
+		case '\n':
+			out.WriteString(`\n`)
+		case '\r':
+			out.WriteString(`\r`)
+		case '\t':
+			out.WriteString(`\t`)
+		case '\b':
+			out.WriteString(`\b`)
+		case '\f':
+			out.WriteString(`\f`)
+		default:
+			if r < 0x20 || (0x7f <= r && r <= 0x9f) {
+				fmt.Fprintf(out, `\u{%X}`, r)
+			} else {
+				out.WriteRune(r)
+			}
+		}
+	}
+	out.WriteByte('"')
+}
+
+func writeTag(out *bytes.Buffer, s string) error {
+	if err := validString(s); err != nil {
+		return err
+	}
+	out.WriteByte('(')
+	for _, r := range s {
+		switch r {
+		case ')':
+			out.WriteString(`\)`)
+		case '\\':
+			out.WriteString(`\\`)
+		case '\n':
+			out.WriteString(`\n`)
+		case '\r':
+			out.WriteString(`\r`)
+		case '\t':
+			out.WriteString(`\t`)
+		default:
+			if r < 0x20 || (0x7f <= r && r <= 0x9f) {
+				fmt.Fprintf(out, `\u{%X}`, r)
+			} else {
+				out.WriteRune(r)
+			}
+		}
+	}
+	out.WriteByte(')')
+	return nil
+}
+
+func marshalValue(out *bytes.Buffer, v any) error {
+	switch value := v.(type) {
+	case Undefined:
+		out.WriteString("undefined")
+	case nil:
+		out.WriteString("null")
+	case bool:
+		if value {
+			out.WriteString("true")
+		} else {
+			out.WriteString("false")
+		}
+	case *big.Int:
+		if value == nil {
+			out.WriteString("null")
+		} else {
+			out.WriteString(value.String())
+		}
+	case big.Int:
+		out.WriteString(value.String())
+	case float64:
+		switch {
+		case math.IsNaN(value):
+			out.WriteString("nan")
+		case math.IsInf(value, 1):
+			out.WriteString("infinity")
+		case math.IsInf(value, -1):
+			out.WriteString("-infinity")
+		default:
+			s := strconv.FormatFloat(value, 'g', -1, 64)
+			if !strings.ContainsAny(s, ".e") {
+				s += ".0"
+			}
+			out.WriteString(s)
+		}
+	case string:
+		if err := validString(value); err != nil {
+			return err
+		}
+		writeQuoted(out, value)
+	case []byte:
+		out.WriteByte('<')
+		out.WriteString(hex.EncodeToString(value))
+		out.WriteByte('>')
+	case []any:
+		out.WriteByte('[')
+		for i, item := range value {
+			if i > 0 {
+				out.WriteString(", ")
+			}
+			if err := marshalValue(out, item); err != nil {
+				return err
+			}
+		}
+		out.WriteByte(']')
+	case map[string]any:
+		keys := make([]string, 0, len(value))
+		for key := range value {
+			keys = append(keys, key)
+		}
+		sort.Strings(keys)
+		out.WriteByte('{')
+		for i, key := range keys {
+			if err := validString(key); err != nil {
+				return err
+			}
+			if i > 0 {
+				out.WriteString(", ")
+			}
+			writeQuoted(out, key)
+			out.WriteString(": ")
+			if err := marshalValue(out, value[key]); err != nil {
+				return err
+			}
+		}
+		out.WriteByte('}')
+	case Tagged:
+		if err := validString(value.Tag); err != nil {
+			return err
+		}
+		if err := marshalValue(out, value.Payload); err != nil {
+			return err
+		}
+		out.WriteByte(' ')
+		return writeTag(out, value.Tag)
+	case Reference:
+		if err := validString(value.uri); err != nil {
+			return err
+		}
+		out.WriteByte('<')
+		out.WriteString(value.uri)
+		out.WriteByte('>')
+	case Symbol:
+		return writeTag(out, value.Name)
+	default:
+		rv := reflect.ValueOf(v)
+		if rv.IsValid() && rv.Kind() == reflect.Slice {
+			out.WriteByte('[')
+			for i := 0; i < rv.Len(); i++ {
+				if i > 0 {
+					out.WriteString(", ")
+				}
+				if err := marshalValue(out, rv.Index(i).Interface()); err != nil {
+					return err
+				}
+			}
+			out.WriteByte(']')
+			return nil
+		}
+		return fmt.Errorf("cannot marshal %T as YAY", v)
+	}
+	return nil
 }
 
 // ============================================================================
@@ -716,6 +908,8 @@ func parseTextValue(tokens []token, i int, ctx *parseContext) (any, int, error) 
 // parseKeyword checks if s is a YAY keyword and returns its value.
 func parseKeyword(s string) (any, bool) {
 	switch s {
+	case "undefined":
+		return Undefined{}, true
 	case "null":
 		return nil, true
 	case "true":
@@ -1391,6 +1585,10 @@ func parseInlineAtomStrict(s string, ctx *parseContext, lineNum, col int) (any, 
 
 	if strings.HasPrefix(s, "null") {
 		return nil, 4, nil
+	}
+
+	if strings.HasPrefix(s, "undefined") {
+		return Undefined{}, 9, nil
 	}
 
 	if strings.HasPrefix(s, "nan") {
@@ -3170,6 +3368,9 @@ func parseScalarAtom(s string, ctx *parseContext, lineNum, col int) (any, error)
 	if v, ok := parseKeyword(s); ok {
 		return v, nil
 	}
+	if strings.HasPrefix(s, "undefined") && len(s) > len("undefined") {
+		return nil, fmt.Errorf("Unexpected character \"%c\"%s", s[len("undefined")], locSuffix(ctx, lineNum, col+len("undefined")))
+	}
 
 	// Numbers (with whitespace validation)
 	if num, ok, err := parseNumberStrict(s, ctx, lineNum, col); err != nil {
@@ -3244,6 +3445,9 @@ func parseScalarAtom(s string, ctx *parseContext, lineNum, col int) (any, error)
 type Symbol struct {
 	Name string
 }
+
+// Undefined is YAY absence, distinct from nil (null).
+type Undefined struct{}
 
 // Tagged is a tagged value: a payload with a tag, written "payload (tag)"
 // after an inline value or "(tag)" before a block. Two tagged values are
