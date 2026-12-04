@@ -17,6 +17,16 @@ process.env.PLAYWRIGHT_BROWSERS_PATH ||= path.join(process.env.PLAYWRIGHT_DIR, "
 const [base, out] = process.argv.slice(2);
 fs.mkdirSync(out, { recursive: true });
 const PORTS = ["rust", "js", "python", "go", "c", "java", "scheme"];
+const ANCHORS = ["undefined", "null", "boolean", "big-integer", "float", "string", "byte-array", "array", "object", "tagged-value", "reference", "symbol"];
+const ARTICLES = ["03-strings", "04-bytes", "05-arrays", "06-objects"];
+const FORMER = {
+  "01-null-and-booleans": ["null", "boolean"],
+  "02-numbers": ["big-integer", "float"],
+  "07-tagged": ["tagged-value"],
+  "08-references": ["reference"],
+  "09-symbols": ["symbol"],
+  "10-undefined": ["undefined"],
+};
 let fails = 0;
 const check = (ok, msg) => { console.log((ok ? "ok   " : "FAIL ") + msg); if (!ok) fails++; };
 
@@ -58,9 +68,10 @@ try {
     }
     check(!net.some((u) => /review\.(js|css)/.test(u)), `${name}: no review asset requested before activation`);
 
-    // the selector: every port by deep link
+    // the consolidated data model: every kind, every representative case and
+    // every port by deep link
     for (const port of PORTS) {
-      await p.goto(`${base}/ref/language/03-strings/?lang=${port}`, { waitUntil: "load" });
+      await p.goto(`${base}/ref/language/?lang=${port}`, { waitUntil: "load" });
       const s = await p.evaluate(() => {
         const vis = [...document.querySelectorAll(".pv")].filter((e) => e.offsetParent !== null);
         return {
@@ -70,11 +81,18 @@ try {
           shown: vis.length,
           labels: vis.map((e) => e.querySelector(".label")?.textContent || "").filter(Boolean).slice(0, 1),
           yay: [...document.querySelectorAll(".case .pair > div:first-child pre")].filter((e) => e.offsetParent !== null).length,
+          headings: [...document.querySelectorAll("main h2")].map((e) => e.id),
+          cases: document.querySelectorAll("main .case.yay").length,
+          articles: [...document.querySelectorAll("main a.more")].map((a) => a.getAttribute("href")),
           note: vis.find((e) => e.tagName === "P")?.querySelector("a")?.getAttribute("href"),
         };
       });
-      check(s.port === port && s.checked === port && s.visible.length === 1 && s.visible[0] === port && s.shown > 1 && s.yay > 0,
-        `${name}: ?lang=${port} shows ${s.shown} ${port} blocks only, ${s.yay} YAY sources shared, radio checked (${s.labels[0] || "-"}; ${s.note})`);
+      check(s.port === port && s.checked === port && s.visible.length === 1 && s.visible[0] === port && s.shown > 1 && s.yay === 12,
+        `${name}: data model ?lang=${port} shows ${s.shown} ${port} blocks only, ${s.yay} YAY sources shared, radio checked (${s.labels[0] || "-"}; ${s.note})`);
+      check(JSON.stringify(s.headings) === JSON.stringify(ANCHORS) && s.cases === 12,
+        `${name}: all twelve data-model anchors and representative cases (${s.headings}; ${s.cases})`);
+      check(s.articles.length === 4 && ARTICLES.every((a) => s.articles.some((h) => h.endsWith(`/language/${a}/`))),
+        `${name}: all four extended articles linked (${s.articles})`);
       if (s.note) {
         const r = await p.request.get(new URL(s.note, p.url()).href);
         check(r.ok(), `${name}: ${port}'s binding link resolves (${s.note})`);
@@ -86,7 +104,7 @@ try {
     const c2 = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch });
     const q = await c2.newPage();
     watch(q, errs, net);
-    await q.goto(`${base}/ref/language/01-null-and-booleans/`, { waitUntil: "load" });
+    await q.goto(`${base}/ref/language/`, { waitUntil: "load" });
     check(await q.evaluate(() => document.documentElement.dataset.port) === "js", `${name}: default is JavaScript`);
     await q.focus('input[name="yay-binding"]:checked');
     await q.keyboard.press("ArrowLeft");
@@ -99,29 +117,44 @@ try {
       await q.click("button.sl-menu-button");
       await q.waitForTimeout(200);
     }
-    await q.click('#starlight__sidebar a[href$="05-arrays/"]');
-    await q.waitForLoadState("load");
-    let n = await q.evaluate(() => [location.pathname.replace(/.*\/ref\//, ""), location.search, document.documentElement.dataset.port, document.querySelector('input[name="yay-binding"]:checked')?.value]);
-    check(/language\/05-arrays\/$/.test(n[0]) && n[1] === "?lang=python" && n[2] === "python" && n[3] === "python", `${name}: ${touch ? "menu" : "sidebar"} link keeps the choice (${n})`);
+    let n;
+    for (const article of ARTICLES) {
+      await q.click(`#starlight__sidebar a[href$="${article}/"]`);
+      await q.waitForLoadState("load");
+      n = await q.evaluate(() => [location.pathname.replace(/.*\/ref\//, ""), location.search, document.documentElement.dataset.port, document.querySelector('input[name="yay-binding"]:checked')?.value, document.documentElement.scrollWidth, document.documentElement.clientWidth]);
+      check(n[0].endsWith(`language/${article}/`) && n[1] === "?lang=python" && n[2] === "python" && n[3] === "python" && n[4] <= n[5],
+        `${name}: ${touch ? "menu" : "sidebar"} reaches ${article}, keeps the choice and fits (${n})`);
+      if (touch && article !== ARTICLES.at(-1)) { await q.click("button.sl-menu-button"); await q.waitForTimeout(200); }
+    }
     // away to a non-language page and back by its sidebar
     if (touch) { await q.click("button.sl-menu-button"); await q.waitForTimeout(200); }
     await q.click('#starlight__sidebar a[href$="lib/go/"]');
     await q.waitForLoadState("load");
     if (touch) { await q.click("button.sl-menu-button"); await q.waitForTimeout(200); }
-    await q.click('#starlight__sidebar a[href$="08-references/"]');
+    await q.click('#starlight__sidebar a[href$="/language/"]');
     await q.waitForLoadState("load");
     n = await q.evaluate(() => [location.search, document.documentElement.dataset.port]);
     check(n[0] === "?lang=python" && n[1] === "python", `${name}: back on a language page from a library page, still python (${n})`);
     // a deep link overrides the kept choice
-    await q.goto(`${base}/ref/language/02-numbers/?lang=c`, { waitUntil: "load" });
-    check(await q.evaluate(() => document.documentElement.dataset.port) === "c", `${name}: a deep link overrides the kept choice`);
+    await q.goto(`${base}/ref/language/?lang=c#reference`, { waitUntil: "load" });
+    check(await q.evaluate(() => document.documentElement.dataset.port === "c" && location.hash === "#reference"), `${name}: an anchored deep link overrides the kept choice`);
     const ov = await q.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth, document.querySelector(".port-picker").getBoundingClientRect().right]);
     check(ov[0] <= ov[1] && ov[2] <= ov[1], `${name}: language page and picker fit (${ov})`);
     await q.screenshot({ path: path.join(out, `${name}-selector.png`) });
     await c2.close();
 
-    // review plane on each section
-    const pages = ["ref/language/03-strings/?lang=go", "ref/guide/", "examples/"];
+    // Every removed article URL remains a useful compatibility destination
+    // and points to the exact consolidated anchor(s).
+    for (const [old, anchors] of Object.entries(FORMER)) {
+      const r = await p.request.get(`${base}/ref/language/${old}/`);
+      const html = await r.text();
+      check(r.ok() && anchors.every((a) => html.includes(`language/#${a}`)),
+        `${name}: former ${old} resolves to ${anchors.join(", ")}`);
+    }
+
+    // Review export and reload on the consolidated page, every retained
+    // article and the guide/examples sections inherited from the surface.
+    const pages = ["ref/language/?lang=go", ...ARTICLES.map((a) => `ref/language/${a}/?lang=go`), "ref/guide/", "examples/"];
     for (const [i, pg] of pages.entries()) {
       const r = await ctx.newPage();
       watch(r, errs, net);

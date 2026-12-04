@@ -3,7 +3,11 @@
 Not for upstream. Assembles the reference (`www/ref/dist`, with its guide)
 and the examples page into one directory that serves from any path, with
 the tower's review plane loaded on demand (Shift+R or `?review`), then
-proves it in Chromium at desktop and phone widths.
+proves it in Chromium at desktop and phone widths. The proof covers the
+single-page data model's twelve anchors and corpus examples, all seven target
+bindings, the four retained language articles, the six former article URLs,
+and review export/reload across the data model, retained articles, guide and
+examples.
 
 ```sh
 (cd rust && cargo build --release --offline -p binyay)
