@@ -1,7 +1,7 @@
 ---
 title: "Strings"
 description: "YAY 3.0.0: strings, one example per form."
-sidebar: {"label": "3. Strings"}
+sidebar: {"label": "Strings"}
 ---
 
 Four ways to write a string: double-quoted with escapes, single-quoted without, concatenated from quoted lines, and the block string.

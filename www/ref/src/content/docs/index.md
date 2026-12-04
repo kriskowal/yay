@@ -6,23 +6,18 @@ sidebar: {"label": "Overview"}
 
 This is the reference for YAY 3.0.0, generated from the test corpus that every port runs. For what YAY is and why, start at the [YAY page](/yay/).
 
-## The language, a form at a time
+## The data model
 
-The tour introduces YAY's forms from the atomic to the complex, with one valid example for each:
+The [Data model](/yay/3.0.0/ref/language/) puts all twelve value kinds on one searchable page, with stable anchors and a representative corpus case for each. The selected target-language binding shows beside every YAY example.
 
-1. [Null and booleans](/yay/3.0.0/ref/language/01-null-and-booleans/)
-2. [Numbers](/yay/3.0.0/ref/language/02-numbers/)
-3. [Strings](/yay/3.0.0/ref/language/03-strings/)
-4. [Byte arrays](/yay/3.0.0/ref/language/04-bytes/)
-5. [Arrays](/yay/3.0.0/ref/language/05-arrays/)
-6. [Objects](/yay/3.0.0/ref/language/06-objects/)
-7. [Tagged values](/yay/3.0.0/ref/language/07-tagged/)
-8. [References](/yay/3.0.0/ref/language/08-references/)
-9. [Symbols](/yay/3.0.0/ref/language/09-symbols/)
-10. [Undefined](/yay/3.0.0/ref/language/10-undefined/)
+The kinds whose syntax has several forms retain extended articles:
 
+- [Strings](/yay/3.0.0/ref/language/03-strings/): every form and its grammar.
+- [Byte arrays](/yay/3.0.0/ref/language/04-bytes/): every form and its grammar.
+- [Arrays](/yay/3.0.0/ref/language/05-arrays/): every form and its grammar.
+- [Objects](/yay/3.0.0/ref/language/06-objects/): every form and its grammar.
 
-[Errors](/yay/3.0.0/ref/errors/) follows the tour with every invalid case and the message each port reports, and [All cases](/yay/3.0.0/ref/cases/) lists every valid case by rule.
+[Errors](/yay/3.0.0/ref/errors/) has every invalid case and the message each port reports, and [All cases](/yay/3.0.0/ref/cases/) lists every valid case by rule.
 
 The whole language at a glance:
 

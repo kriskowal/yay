@@ -11,44 +11,24 @@
     "label": "The language",
     "items": [
       {
-        "label": "1. Null and booleans",
-        "link": "/language/01-null-and-booleans/"
+        "label": "Data model",
+        "link": "/language/"
       },
       {
-        "label": "2. Numbers",
-        "link": "/language/02-numbers/"
-      },
-      {
-        "label": "3. Strings",
+        "label": "Strings",
         "link": "/language/03-strings/"
       },
       {
-        "label": "4. Byte arrays",
+        "label": "Byte arrays",
         "link": "/language/04-bytes/"
       },
       {
-        "label": "5. Arrays",
+        "label": "Arrays",
         "link": "/language/05-arrays/"
       },
       {
-        "label": "6. Objects",
+        "label": "Objects",
         "link": "/language/06-objects/"
-      },
-      {
-        "label": "7. Tagged values",
-        "link": "/language/07-tagged/"
-      },
-      {
-        "label": "8. References",
-        "link": "/language/08-references/"
-      },
-      {
-        "label": "9. Symbols",
-        "link": "/language/09-symbols/"
-      },
-      {
-        "label": "10. Undefined",
-        "link": "/language/10-undefined/"
       }
     ]
   },

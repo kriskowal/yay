@@ -17,19 +17,21 @@ python3 gen.py --check dist    # every corpus file cited, every link resolves
 
 Then copy `dist/` to `public/yay/3.0.0/ref/` in the kriskowal.com repository.
 
-The language tour introduces each syntactic form once, with one valid case.
-The errors page and the "All cases" appendix cite every other case, so the
-check still finds the whole corpus cited. The symbols and `undefined` pages
-are generated from their 3.0.0 corpus cases, one positive example per
-distinct form.
+The data-model page puts all twelve value kinds on one searchable page, with
+stable anchors and one representative corpus case each. Strings, byte arrays,
+arrays and objects retain extended articles for their additional forms and
+grammar. Generated compatibility pages keep the six former article URLs
+useful by linking them to the corresponding data-model anchors. The errors
+page and the "All cases" appendix cite every other case, so the check still
+finds the whole corpus cited.
 
-The language pages carry a target-language selector: a radio group of the
-seven ports, JavaScript by default, that shows the chosen port's value for
-each case and a link to its library page, while the YAY and the prose stay
-shared. `public/lang.js`, loaded in `<head>` so the choice shows from the
-first paint, reads it from `?lang=` (a deep link), else from the last choice
-kept in `localStorage`, carries it on links to other language pages, and
-keeps the URL in step. Without JavaScript every port's value shows.
+The data-model page and retained articles carry a target-language selector: a
+radio group of the seven ports, JavaScript by default, that shows the chosen
+port's value for each case and a link to its library page, while the YAY and
+the prose stay shared. `public/lang.js`, loaded in `<head>` so the choice
+shows from the first paint, reads it from `?lang=` (a deep link), else from
+the last choice kept in `localStorage`, carries it on links to other language
+pages, and keeps the URL in step. Without JavaScript every port's value shows.
 
 The site is unlisted: every page carries `noindex`, there is no sitemap (no
 `site` in `astro.config.mjs`), and Pagefind search is off. Astro's telemetry

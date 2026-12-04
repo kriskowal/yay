@@ -11,9 +11,11 @@ test/, and every command-line run is captured by running the built yay
 (`--yay-bin`, default rust/target/release/yay). Run it twice and the pages
 do not change.
 
-The language tour introduces each syntactic form once, with one valid case.
-Every other case is cited in the per-rule appendix ("All cases") or among the
-errors, so the citation check still finds every corpus file cited somewhere.
+The data-model page introduces all twelve value kinds with one valid case.
+Strings, byte arrays, arrays and objects retain extended articles for their
+additional forms. Every other case is cited in the per-rule appendix ("All
+cases") or among the errors, so the citation check still finds every corpus
+file cited somewhere.
 """
 
 import argparse
@@ -193,6 +195,61 @@ TOUR = [
 
 STUBS = []
 
+# One searchable page for the whole data model. The four kinds with several
+# forms retain the complete TOUR article beside this concise synopsis.
+# (anchor, title, synopsis, representative case, retained article slug)
+DATA_MODEL = [
+    ("undefined", "Undefined",
+     "`undefined` is absence distinct from `null`. It is a value, so an object member holding it remains present.",
+     "undefined-root", None),
+    ("null", "Null", "`null` is the one null value and has one spelling.",
+     "null-literal", None),
+    ("boolean", "Boolean", "The keywords `true` and `false` are the two boolean values.",
+     "boolean-true", None),
+    ("big-integer", "Big integer",
+     "A sequence of decimal digits without a decimal point is an arbitrary-precision integer. A leading minus sign makes it negative, and single spaces may group digits.",
+     "integer-big-basic", None),
+    ("float", "Float",
+     "A decimal point or exponent makes an IEEE 754 binary64 float. Floats include negative zero, `infinity`, `-infinity` and `nan`.",
+     "number-float-negative-zero", None),
+    ("string", "String",
+     "A string is a sequence of Unicode scalar values. YAY has double-quoted strings with escapes, single-quoted strings, concatenated strings and block strings.",
+     "string-inline-doublequote-basic", "03-strings"),
+    ("byte-array", "Byte array",
+     "A byte array is a sequence of bytes written as hexadecimal pairs, either inline between angle brackets or in an indented block.",
+     "bytearray-inline-even", "04-bytes"),
+    ("array", "Array",
+     "An array is an ordered sequence of values, written inline between square brackets or as a block whose items begin with `- `.",
+     "array-multiline", "05-arrays"),
+    ("object", "Object",
+     "An object maps string keys to values, written inline between braces or as an indented block of `key: value` members.",
+     "object-multiline", "06-objects"),
+    ("tagged-value", "Tagged value",
+     "A tagged value pairs any string tag with one payload value. A suffix tag follows an inline value; a prefix tag introduces a block value.",
+     "tagged-inline-root", None),
+    ("reference", "Reference",
+     "A reference preserves a URI or IRI between angle brackets. It designates a resource but YAY does not dereference it.",
+     "reference-root", None),
+    ("symbol", "Symbol",
+     "A symbol is a name distinguished from a string by type. Parentheses hold its name wherever they do not follow a payload as a tag.",
+     "symbol-root", None),
+]
+
+RETAINED = {slug: (n, title, lead, forms)
+            for n, (slug, title, lead, forms) in enumerate(TOUR, 1)
+            if slug in {"strings", "bytes", "arrays", "objects"}}
+
+# Former article URLs remain useful for old links and review notes. Each page
+# points to every data-model anchor that replaced it.
+FORMER_DESTINATIONS = {
+    "01-null-and-booleans": [("null", "Null"), ("boolean", "Boolean")],
+    "02-numbers": [("big-integer", "Big integer"), ("float", "Float")],
+    "07-tagged": [("tagged-value", "Tagged value")],
+    "08-references": [("reference", "Reference")],
+    "09-symbols": [("symbol", "Symbol")],
+    "10-undefined": [("undefined", "Undefined")],
+}
+
 
 def md_inline(s):
     """`code` in a tour sentence, as HTML."""
@@ -248,13 +305,31 @@ def tour_case(name):
     return "".join(parts)
 
 
-def gen_tour():
+def gen_language():
     cited = set()
-    for n, (slug, title, lead, forms) in enumerate(TOUR, 1):
-        if slug == "null-and-booleans":
-            headings = ["Null", "Booleans"]
-        else:
-            headings = next(h for a, _t, _p, h, _l in g.SECTIONS if a == slug)
+    contents = ", ".join(f'[{title}](#{anchor})' for anchor, title, *_ in DATA_MODEL)
+    body = [
+        "YAY has twelve value kinds. This page puts every kind in one place for browser search, "
+        "with one representative corpus case and the value read by the selected binding. "
+        "Strings, byte arrays, arrays and objects link to extended articles for their additional forms.\n",
+        f"**On this page:** {contents}.\n",
+        block(binding_picker()) + "\n",
+    ]
+    for anchor, title, synopsis, case, article in DATA_MODEL:
+        if not os.path.exists(os.path.join(TEST, "yay", case + ".yay")):
+            sys.exit(f"data-model case missing: test/yay/{case}.yay")
+        cited.add(case)
+        more = (f' <a class="more" href="{link(f"language/{article}/")}">'
+                f'Read the extended {esc(title.lower())} article.</a>') if article else ""
+        body.append(f"## {title}\n")
+        body.append(block(f'<p>{md_inline(synopsis)}{more}</p>' + tour_case(case)) + "\n")
+    body.append(f"Every valid case is in [All cases]({link('cases/')}), and every invalid case "
+                f"and its exact refusal is in [Errors]({link('errors/')}).\n")
+    page("language/index.md", "Data model", f"All twelve YAY {VERSION} value kinds on one page.",
+         "\n".join(body), "Data model")
+
+    for slug, (n, title, lead, forms) in RETAINED.items():
+        headings = next(h for a, _t, _p, h, _l in g.SECTIONS if a == slug)
         body = [f"{lead}\n", block(binding_picker()) + "\n"]
         for form, case, sentence in forms:
             if not os.path.exists(os.path.join(TEST, "yay", case + ".yay")):
@@ -269,10 +344,13 @@ def gen_tour():
         body.append(f"Every case for these rules is in [All cases]({link('cases/')}), "
                     f"and the invalid ones are in [Errors]({link('errors/')}).\n")
         page(f"language/{n:02d}-{slug}.md", title, f"YAY {VERSION}: {title.lower()}, one example per form.",
-             "\n".join(body), f"{n}. {title}")
-    for i, (slug, title, text) in enumerate(STUBS, len(TOUR) + 1):
-        page(f"language/{i:02d}-{slug}.md", f"{title} (stub)", f"YAY {VERSION}: {title.lower()}, to come.",
-             block(f'<p class="stub"><strong>Stub, generated.</strong> {text}</p>'), f"{i}. {title} (stub)")
+             "\n".join(body), title)
+
+    for old, anchors in FORMER_DESTINATIONS.items():
+        links = " and ".join(f'[{title}]({link("language/", anchor)})' for anchor, title in anchors)
+        page(f"language/{old}.md", "Moved to the data model",
+             f"This former YAY {VERSION} language article is now part of the data model.",
+             f"This article is now consolidated into the [Data model]({link('language/')}): {links}.\n")
     return cited
 
 
@@ -290,8 +368,8 @@ def sections():
 
 def gen_cases():
     good = by_section("yay")
-    body = ["Every valid case in the corpus, by rule. The [tour](" + link("language/01-null-and-booleans/") +
-            ") shows one case per form; this appendix shows them all, with the value the "
+    body = ["Every valid case in the corpus, by rule. The [data model](" + link("language/") +
+            ") shows every value kind with a representative case; this appendix shows them all, with the value the "
             "JavaScript port reads. Each port's values are on its [library](" + link("lib/") + ") page.\n"]
     for anchor, title, *_ in sections():
         names = good.get(anchor, [])
@@ -686,20 +764,21 @@ MEH reads almost anything, and what it cannot read as another value it reads as 
 
 
 def gen_index():
-    tour = "\n".join(f"{n}. [{t}]({link(f'language/{n:02d}-{s}/')})" for n, (s, t, *_ ) in enumerate(TOUR, 1))
-    stubs = "\n".join(f"{i}. [{t}]({link(f'language/{i:02d}-{s}/')}) (stub, to come)"
-                      for i, (s, t, _x) in enumerate(STUBS, len(TOUR) + 1))
+    articles = "\n".join(
+        f"- [{title}]({link(f'language/{n:02d}-{slug}/')}): every form and its grammar."
+        for slug, (n, title, _lead, _forms) in RETAINED.items())
     body = f"""
 This is the reference for YAY {VERSION}, generated from the test corpus that every port runs. For what YAY is and why, start at the [YAY page](/yay/).
 
-## The language, a form at a time
+## The data model
 
-The tour introduces YAY's forms from the atomic to the complex, with one valid example for each:
+The [Data model]({link("language/")}) puts all twelve value kinds on one searchable page, with stable anchors and a representative corpus case for each. The selected target-language binding shows beside every YAY example.
 
-{tour}
-{stubs}
+The kinds whose syntax has several forms retain extended articles:
 
-[Errors]({link("errors/")}) follows the tour with every invalid case and the message each port reports, and [All cases]({link("cases/")}) lists every valid case by rule.
+{articles}
+
+[Errors]({link("errors/")}) has every invalid case and the message each port reports, and [All cases]({link("cases/")}) lists every valid case by rule.
 
 The whole language at a glance:
 
@@ -752,9 +831,10 @@ SIDEBAR = [
     {"label": "Overview", "link": "/"},
     {"label": "Implementation guide", "link": "/guide/"},
     {"label": "The language", "items": [
-        {"label": f"{n}. {t}", "link": f"/language/{n:02d}-{s}/"} for n, (s, t, *_x) in enumerate(TOUR, 1)] + [
-        {"label": f"{i}. {t} (stub)", "link": f"/language/{i:02d}-{s}/"}
-        for i, (s, t, _x) in enumerate(STUBS, len(TOUR) + 1)]},
+        {"label": "Data model", "link": "/language/"},
+    ] + [
+        {"label": title, "link": f"/language/{n:02d}-{slug}/"}
+        for slug, (n, title, _lead, _forms) in RETAINED.items()]},
     {"label": "Errors", "link": "/errors/"},
     {"label": "All cases (appendix)", "link": "/cases/"},
     {"label": "Transcoding", "link": "/transcoding/"},
@@ -828,7 +908,7 @@ def main():
     shutil.rmtree(DOCS, ignore_errors=True)
     gen_index()
     gen_guide()
-    gen_tour()
+    gen_language()
     gen_errors()
     gen_cases()
     gen_transcoding_and_lib()

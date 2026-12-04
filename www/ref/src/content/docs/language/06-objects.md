@@ -1,7 +1,7 @@
 ---
 title: "Objects"
 description: "YAY 3.0.0: objects, one example per form."
-sidebar: {"label": "6. Objects"}
+sidebar: {"label": "Objects"}
 ---
 
 An object maps string keys to values, inline between braces or as a block of `key: value` lines.

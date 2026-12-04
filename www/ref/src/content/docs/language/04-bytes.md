@@ -1,7 +1,7 @@
 ---
 title: "Byte arrays"
 description: "YAY 3.0.0: byte arrays, one example per form."
-sidebar: {"label": "4. Byte arrays"}
+sidebar: {"label": "Byte arrays"}
 ---
 
 Bytes are hexadecimal digits, two to a byte.

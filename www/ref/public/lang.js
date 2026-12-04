@@ -15,7 +15,7 @@
   var url = new URL(location.href);
   var port = valid(url.searchParams.get('lang')) || valid(stored()) || DEFAULT;
   root.setAttribute('data-port', port);
-  function isLanguage(href) { return /\/language\/[^/]+\/?$/.test(href.pathname); }
+  function isLanguage(href) { return /\/language(?:\/[^/]+)?\/?$/.test(href.pathname); }
   function choose(p, replace) {
     port = p;
     root.setAttribute('data-port', p);

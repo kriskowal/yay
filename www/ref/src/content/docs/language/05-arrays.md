@@ -1,7 +1,7 @@
 ---
 title: "Arrays"
 description: "YAY 3.0.0: arrays, one example per form."
-sidebar: {"label": "5. Arrays"}
+sidebar: {"label": "Arrays"}
 ---
 
 An array is inline, between square brackets, or a block of items, each introduced by `- `.

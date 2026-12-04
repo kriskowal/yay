@@ -4,7 +4,7 @@ description: "Every valid YAY 3.0.0 corpus case, by rule."
 sidebar: {"label": "All cases (appendix)"}
 ---
 
-Every valid case in the corpus, by rule. The [tour](/yay/3.0.0/ref/language/01-null-and-booleans/) shows one case per form; this appendix shows them all, with the value the JavaScript port reads. Each port's values are on its [library](/yay/3.0.0/ref/lib/) page.
+Every valid case in the corpus, by rule. The [data model](/yay/3.0.0/ref/language/) shows every value kind with a representative case; this appendix shows them all, with the value the JavaScript port reads. Each port's values are on its [library](/yay/3.0.0/ref/lib/) page.
 
 ## Documents and lines
 
