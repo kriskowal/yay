@@ -361,7 +361,9 @@ quoting or comments.
 
 ## Formatting in Place
 
-`-w` writes the output beside the input, with the output format's extension.
+`-w` writes the output beside the input, with the output format's extension:
+`.yay` for `yay` and `meh`, `.py` for `python`, `.rs` for `rust`, `.scm` for
+`scheme`, `.md` for both `md` and `yd`, and the format's name for the rest.
 For a `.yay` file and the default `-t yay`, that is the input file itself, so
 `yay -w` rewrites a file in place, as `gofmt -w` does:
 

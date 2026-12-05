@@ -678,6 +678,8 @@ A SHON expression is the whole input, so it takes no path and no `-f`. It starts
 
 ## Exit status
 
+<span id="what-climd-said-that-the-source-does-not"></span>
+
 `yay` exits 0 on success and 1 on any failure: invalid input, a failed check, a conversion the output format cannot hold, an unreadable or unwritable file, and a wrong command line: an unknown option or format, a missing argument, two paths, or `-w` with `-o`. It never exits 2. Every message goes to stderr, starting `Error: ` for a command-line or conversion error, `FILE: ` for a parse error in a named file, and `Parse error: ` for one in stdin. Some add a `Hint: ` line.
 
 {run(["--bogus"])}
@@ -685,17 +687,6 @@ A SHON expression is the whole input, so it takes no path and no `-f`. It starts
 {run(["-f"])}
 {run(["object.yay", "bytes.yay"], cites=[obj, byt])}
 {run(["missing.yay"])}
-
-## What `CLI.md` said that the source does not
-
-- A directory is read one level deep, not recursively.
-- `--check` is not silent: it prints `FILE: ok` for each file that passes.
-- `yay --check .` is strict, not lenient: `--check` reads `yay` by default.
-- `-f` also reads `yaml`, `toml` and `cbor`, and `-t` also writes `yaml`, `toml`, `cbor` and `diag`; the format names have aliases.
-- Only one path may be named, and an option may follow it.
-- `-w` writes `.md` for both `-t md` and `-t yd`.
-
-The `tower/yay-fmt-in-place` branch corrects `CLI.md` on each, and makes `-w` atomic.
 """
     page("bin/index.md", "The yay command", f"The YAY {VERSION} command line, option by option.", body,
          "The yay command")
@@ -838,14 +829,14 @@ SIDEBAR = [
     ] + [
         {"label": title, "link": f"/language/{n:02d}-{slug}/"}
         for slug, (n, title, _lead, _forms) in RETAINED.items()]},
-    {"label": "Errors", "link": "/errors/"},
-    {"label": "All cases (appendix)", "link": "/cases/"},
     {"label": "Transcoding", "link": "/transcoding/"},
-    {"label": "Libraries", "items": [{"label": "Overview", "link": "/lib/"}] +
-     [{"label": n, "link": f"/lib/{k}/"} for k, n, *_ in g.PORTS]},
     {"label": "Command line", "items": [{"label": "The yay command", "link": "/bin/"},
                                         {"label": "Reformatting MEH to YAY", "link": "/bin/meh/"}]},
+    {"label": "Libraries", "items": [{"label": "Overview", "link": "/lib/"}] +
+     [{"label": n, "link": f"/lib/{k}/"} for k, n, *_ in g.PORTS]},
     {"label": "Implementation guide", "link": "/guide/"},
+    {"label": "Appendices", "items": [{"label": "Errors", "link": "/errors/"},
+                                      {"label": "All cases", "link": "/cases/"}]},
 ]
 
 

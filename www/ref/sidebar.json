@@ -29,16 +29,21 @@
     ]
   },
   {
-    "label": "Errors",
-    "link": "/errors/"
-  },
-  {
-    "label": "All cases (appendix)",
-    "link": "/cases/"
-  },
-  {
     "label": "Transcoding",
     "link": "/transcoding/"
+  },
+  {
+    "label": "Command line",
+    "items": [
+      {
+        "label": "The yay command",
+        "link": "/bin/"
+      },
+      {
+        "label": "Reformatting MEH to YAY",
+        "link": "/bin/meh/"
+      }
+    ]
   },
   {
     "label": "Libraries",
@@ -78,20 +83,20 @@
     ]
   },
   {
-    "label": "Command line",
-    "items": [
-      {
-        "label": "The yay command",
-        "link": "/bin/"
-      },
-      {
-        "label": "Reformatting MEH to YAY",
-        "link": "/bin/meh/"
-      }
-    ]
-  },
-  {
     "label": "Implementation guide",
     "link": "/guide/"
+  },
+  {
+    "label": "Appendices",
+    "items": [
+      {
+        "label": "Errors",
+        "link": "/errors/"
+      },
+      {
+        "label": "All cases",
+        "link": "/cases/"
+      }
+    ]
   }
 ]

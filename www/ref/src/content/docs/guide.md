@@ -377,7 +377,7 @@ A key insight: **all indentation and leader strings are exactly two characters**
 
 | String | Meaning |
 |--------|---------|
-| `"  "` | One level of indentation (two spaces) |
+| `"  "` | One level of indentation (two spaces) |
 | `"- "` | List item marker (dash + space) |
 | `` "` "`` | Block string with same-line content (backtick + space + text) |
 | `"> "` | Block byte array (angle + space + hex or comment) |
