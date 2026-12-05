@@ -1,1 +1,1 @@
-(("kind" . (string->symbol "add")) ("n" . 2))
+(("kind" . 'add) ("n" . 2))

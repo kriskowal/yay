@@ -1066,10 +1066,25 @@ fn encode_java_string(s: &str) -> String {
 // Scheme Encoder
 // =============================================================================
 
+/// A symbol name that reads back as itself after a quote in any Scheme: an
+/// ordinary identifier that starts with a letter or one of `!$%&*/:<=>?^_~`
+/// and continues with those, digits, `+`, `-`, `.` and `@`. Any other name,
+/// the empty name included, is written `(string->symbol "...")`.
+fn is_plain_scheme_identifier(name: &str) -> bool {
+    let initial = |c: char| c.is_ascii_alphabetic() || "!$%&*/:<=>?^_~".contains(c);
+    let mut chars = name.chars();
+    match chars.next() {
+        Some(c) if initial(c) => {
+            chars.all(|c| initial(c) || c.is_ascii_digit() || "+-.@".contains(c))
+        }
+        _ => false,
+    }
+}
+
 fn encode_scheme(value: &Value) -> String {
     match value {
-        Value::Undefined => "yay-undefined".to_string(),
-        Value::Null => "yay-null".to_string(),
+        Value::Undefined => "*unspecified*".to_string(),
+        Value::Null => "#nil".to_string(),
         Value::Bool(true) => "#t".to_string(),
         Value::Bool(false) => "#f".to_string(),
         Value::Integer(n) => n.to_string(),
@@ -1095,7 +1110,13 @@ fn encode_scheme(value: &Value) -> String {
         }
         Value::String(s) => encode_scheme_string(s),
         Value::Reference(uri) => format!("(make-reference {})", encode_scheme_string(uri)),
-        Value::Symbol(name) => format!("(string->symbol {})", encode_json_string(name)),
+        Value::Symbol(name) => {
+            if is_plain_scheme_identifier(name) {
+                format!("'{}", name)
+            } else {
+                format!("(string->symbol {})", encode_json_string(name))
+            }
+        }
         Value::Tagged(tag, payload) => format!(
             "(make-tagged {} {})",
             encode_scheme_string(tag),
@@ -1103,10 +1124,10 @@ fn encode_scheme(value: &Value) -> String {
         ),
         Value::Bytes(b) => {
             if b.is_empty() {
-                "(bytevector)".to_string()
+                "#vu8()".to_string()
             } else {
                 let items: Vec<String> = b.iter().map(|byte| byte.to_string()).collect();
-                format!("(bytevector {})", items.join(" "))
+                format!("#vu8({})", items.join(" "))
             }
         }
         Value::Array(arr) => {
@@ -1551,5 +1572,25 @@ mod tests {
             assert_eq!(encode(&value, Format::Yay), text);
             assert_eq!(crate::parse(text).unwrap(), value, "{}", text);
         }
+    }
+}
+
+#[cfg(test)]
+mod scheme_tests {
+    use super::*;
+
+    #[test]
+    fn scheme_speaks_guile() {
+        let sym = |s: &str| encode_scheme(&Value::Symbol(s.to_string()));
+        assert_eq!(sym("method-name"), "'method-name");
+        assert_eq!(sym("@@iterator"), "(string->symbol \"@@iterator\")");
+        assert_eq!(sym(""), "(string->symbol \"\")");
+        assert_eq!(sym("a)b"), "(string->symbol \"a)b\")");
+        assert_eq!(sym("1"), "(string->symbol \"1\")");
+        assert_eq!(sym("+"), "(string->symbol \"+\")");
+        assert_eq!(encode_scheme(&Value::Null), "#nil");
+        assert_eq!(encode_scheme(&Value::Undefined), "*unspecified*");
+        assert_eq!(encode_scheme(&Value::Bytes(vec![0, 0, 0])), "#vu8(0 0 0)");
+        assert_eq!(encode_scheme(&Value::Bytes(vec![])), "#vu8()");
     }
 }

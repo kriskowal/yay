@@ -1,1 +1,1 @@
-(("type" . (string->symbol "list")))
+(("type" . 'list))

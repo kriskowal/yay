@@ -1,1 +1,1 @@
-#((string->symbol "a") (make-tagged "t" (string->symbol "b")))
+#('a (make-tagged "t" 'b))

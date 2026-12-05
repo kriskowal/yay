@@ -1,1 +1,1 @@
-(make-tagged "c" (make-tagged "b" (string->symbol "a")))
+(make-tagged "c" (make-tagged "b" 'a))

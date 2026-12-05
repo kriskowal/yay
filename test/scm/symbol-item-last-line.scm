@@ -1,1 +1,1 @@
-#(1 (string->symbol "rgb"))
+#(1 'rgb)

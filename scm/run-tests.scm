@@ -92,9 +92,9 @@
 ;; Fixture parsing using Scheme's read with preprocessing
 ;; ============================================================================
 ;; The .scm fixture format has some differences from standard Scheme:
-;; - yay-null and yay-undefined name the two singleton record values
+;; - #nil is null and *unspecified* undefined; 'name is a symbol
 ;; - Strings may contain \/ escape (preprocessed to / before read)
-;; - Bytevectors are (bytevector 1 2 3)
+;; - Bytevectors are R6RS, #vu8(1 2 3), and read as bytevectors
 
 ;; Preprocess fixture string to handle \/ escape
 ;; Replace \/ with a placeholder, then restore after read
@@ -119,17 +119,14 @@
 ;; Convert a Scheme value read from .scm fixture to YAY internal representation
 (define (fixture->yay-value v)
   (cond
-   ;; Older fixtures used (quote null).
-   ((and (pair? v) (eq? (car v) 'quote) (eq? (cadr v) 'null))
-    yay-null)
-   ((eq? v 'yay-null) yay-null)
-   ((eq? v 'yay-undefined) yay-undefined)
+   ;; Null first: #nil is also null?, list? and boolean?
+   ((eq? v #nil) yay-null)
+   ((eq? v '*unspecified*) yay-undefined)
+   ;; Symbol: 'name
+   ((and (pair? v) (eq? (car v) 'quote) (symbol? (cadr v))) (cadr v))
    ((boolean? v) v)
    ((number? v) v)
    ((string? v) v)
-   ;; Bytevector: (bytevector 1 2 3) -> (bytevector . (1 2 3))
-   ((and (pair? v) (eq? (car v) 'bytevector))
-    (cons 'bytevector (cdr v)))
    ;; Tagged: (make-tagged "tag" payload)
    ((and (pair? v) (eq? (car v) 'make-tagged))
     (make-tagged (cadr v) (fixture->yay-value (caddr v))))

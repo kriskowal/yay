@@ -66,9 +66,11 @@ well-formed percent-encodings).
 
 ### Symbols
 
-A symbol, `(method-name)`, is a native interned Scheme symbol made with
-`string->symbol`. Two symbols with the same name are equal by name; a symbol
-never equals a string or a tagged value with the same text.
+A symbol, `(method-name)`, is a native interned Scheme symbol, written
+`'method-name`. Two symbols with the same name are equal by name; a symbol
+never equals a string or a tagged value with the same text. A name that is
+not an ordinary identifier, the empty name among them, is written
+`(string->symbol "...")`.
 
 ```scheme
 (parse-yay "(method-name)\n")
@@ -80,26 +82,36 @@ never equals a string or a tagged value with the same text.
 
 ### Undefined and null
 
-`yay-undefined` and `yay-null` are distinct singleton record values,
-recognized by `yay-undefined?` and `yay-null?`. Native symbols such as
-`(undefined)` and `(null)` therefore remain distinct from both values.
+YAY `null` is Guile's `#nil` and YAY `undefined` is Guile's unspecified
+value, `*unspecified*`; `yay-null` and `yay-undefined` name them, and
+`yay-null?` and `yay-undefined?` recognize them. `#nil` is not `eq?`,
+`eqv?` or `equal?` to `'()` or `#f`, so null stays distinct from the empty
+object and from false, but `null?` and `not` hold for it: test for null
+before testing for a list or a boolean, as `yay-equal?` does. Native symbols
+such as `(undefined)` and `(null)` remain distinct from both values.
+
+```scheme
+(parse-yay "null\n")      ;; #nil
+(parse-yay "undefined\n") ;; *unspecified*
+(parse-yay "<000000>\n")  ;; #vu8(0 0 0)
+```
 
 ## Type Mapping
 
 | YAY Type | Scheme Type | Notes |
 |----------|-------------|-------|
-| `undefined` | `yay-undefined` | Distinct record value; `yay-undefined?` |
-| `null` | `yay-null` | Distinct record value |
+| `undefined` | `*unspecified*` | `yay-undefined`; `yay-undefined?` |
+| `null` | `#nil` | `yay-null`; `yay-null?`. Not `'()` or `#f` |
 | big integer | exact integer | Arbitrary precision |
 | float64 | inexact number | Including `+inf.0`, `-inf.0`, `+nan.0` |
 | boolean | `#t` / `#f` | |
 | string | string | |
 | array | vector | `#(...)` |
 | object | alist | `((key . value) ...)` |
-| bytes | tagged list | `(bytevector b1 b2 ...)` |
+| bytes | R6RS bytevector | `#vu8(b1 b2 ...)` |
 | tagged | record `tagged` | `(make-tagged tag payload)` |
 | reference | record `reference` | `(make-reference uri)` |
-| symbol | native interned symbol | `(string->symbol name)` |
+| symbol | native interned symbol | `'name`, or `(string->symbol name)` |
 
 # YAY Format
 
@@ -151,7 +163,7 @@ null
 
 [null-literal.scm](https://github.com/kriskowal/yay/blob/main/test/scm/null-literal.scm)
 ```scheme
-yay-null
+#nil
 ```
 
 ## Booleans
@@ -675,7 +687,7 @@ Inline arrays use JSON-style bracket syntax with strict spacing rules: no space 
 
 [array-inline-bytearray.scm](https://github.com/kriskowal/yay/blob/main/test/scm/array-inline-bytearray.scm)
 ```scheme
-#((bytevector 176 181) (bytevector 202 254))
+#(#vu8(176 181) #vu8(202 254))
 ```
 
 [array-inline-nested.yay](https://github.com/kriskowal/yay/blob/main/test/yay/array-inline-nested.yay)
@@ -791,7 +803,7 @@ At root level, hex may appear on the same line after `> `.
 
 [bytearray-block-basic.scm](https://github.com/kriskowal/yay/blob/main/test/scm/bytearray-block-basic.scm)
 ```scheme
-(bytevector 176 181 192 255)
+#vu8(176 181 192 255)
 ```
 
 [bytearray-block-comment-only.yay](https://github.com/kriskowal/yay/blob/main/test/yay/bytearray-block-comment-only.yay)
@@ -802,7 +814,7 @@ At root level, hex may appear on the same line after `> `.
 
 [bytearray-block-comment-only.scm](https://github.com/kriskowal/yay/blob/main/test/scm/bytearray-block-comment-only.scm)
 ```scheme
-(bytevector 176 181 192 255)
+#vu8(176 181 192 255)
 ```
 
 [bytearray-block-hex-and-comment.yay](https://github.com/kriskowal/yay/blob/main/test/yay/bytearray-block-hex-and-comment.yay)
@@ -813,7 +825,7 @@ At root level, hex may appear on the same line after `> `.
 
 [bytearray-block-hex-and-comment.scm](https://github.com/kriskowal/yay/blob/main/test/scm/bytearray-block-hex-and-comment.scm)
 ```scheme
-(bytevector 176 181 192 255)
+#vu8(176 181 192 255)
 ```
 
 In property context, `>` must be followed only by a comment or newline.
@@ -827,7 +839,7 @@ data: >
 
 [bytearray-block-property.scm](https://github.com/kriskowal/yay/blob/main/test/scm/bytearray-block-property.scm)
 ```scheme
-(("data" . (bytevector 176 181 192 255 238 250 202 222)))
+(("data" . #vu8(176 181 192 255 238 250 202 222)))
 ```
 
 [bytearray-block-property-comment.yay](https://github.com/kriskowal/yay/blob/main/test/yay/bytearray-block-property-comment.yay)
@@ -838,7 +850,7 @@ data: > # raw bytes
 
 [bytearray-block-property-comment.scm](https://github.com/kriskowal/yay/blob/main/test/scm/bytearray-block-property-comment.scm)
 ```scheme
-(("data" . (bytevector 176 181 192 255)))
+(("data" . #vu8(176 181 192 255)))
 ```
 
 ## Inline Byte Arrays
@@ -853,7 +865,7 @@ Hexadecimal must be lowercase.
 
 [bytearray-inline-empty.scm](https://github.com/kriskowal/yay/blob/main/test/scm/bytearray-inline-empty.scm)
 ```scheme
-(bytevector)
+#vu8()
 ```
 
 [bytearray-inline-even.yay](https://github.com/kriskowal/yay/blob/main/test/yay/bytearray-inline-even.yay)
@@ -863,7 +875,7 @@ Hexadecimal must be lowercase.
 
 [bytearray-inline-even.scm](https://github.com/kriskowal/yay/blob/main/test/scm/bytearray-inline-even.scm)
 ```scheme
-(bytevector 176 181 192 255 238 250 202 222)
+#vu8(176 181 192 255 238 250 202 222)
 ```
 
 [bytearray-inline-named.yay](https://github.com/kriskowal/yay/blob/main/test/yay/bytearray-inline-named.yay)
@@ -873,7 +885,7 @@ data: <b0b5c0ffeefacade>
 
 [bytearray-inline-named.scm](https://github.com/kriskowal/yay/blob/main/test/scm/bytearray-inline-named.scm)
 ```scheme
-(("data" . (bytevector 176 181 192 255 238 250 202 222)))
+(("data" . #vu8(176 181 192 255 238 250 202 222)))
 ```
 
 ## Whitespace Rules

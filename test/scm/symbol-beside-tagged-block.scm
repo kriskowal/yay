@@ -1,1 +1,1 @@
-(("a" . (string->symbol "list")) ("b" . (make-tagged "list" #(1))))
+(("a" . 'list) ("b" . (make-tagged "list" #(1))))

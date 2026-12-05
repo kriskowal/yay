@@ -1,1 +1,1 @@
-(make-tagged "t" yay-undefined)
+(make-tagged "t" *unspecified*)

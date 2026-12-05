@@ -1,1 +1,1 @@
-(("top" . (("list" . #((("bytes" . (bytevector 176 181)) ("tag" . "x")) (("more" . (("inner" . (bytevector 15 15))))))) ("solo" . 1))))
+(("top" . (("list" . #((("bytes" . #vu8(176 181)) ("tag" . "x")) (("more" . (("inner" . #vu8(15 15))))))) ("solo" . 1))))

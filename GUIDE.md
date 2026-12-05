@@ -405,15 +405,15 @@ YAY has twelve value types. Map them to your language's idioms:
 
 | YAY Type | Go | JavaScript | Python | Rust | C | Scheme |
 |----------|-----|------------|--------|------|---|--------|
-| undefined | `yay.Undefined{}` | `undefined` | `UNDEFINED` | `Value::Undefined` | `YAY_UNDEFINED` | `yay-undefined` |
-| null | `nil` | `null` | `None` | `None` | `YAY_NULL` | `yay-null` |
+| undefined | `yay.Undefined{}` | `undefined` | `UNDEFINED` | `Value::Undefined` | `YAY_UNDEFINED` | `*unspecified*` |
+| null | `nil` | `null` | `None` | `None` | `YAY_NULL` | `#nil` |
 | big integer | `*big.Int` | `BigInt` | `int` | `BigInt` | string digits | exact integer |
 | float64 | `float64` | `number` | `float` | `f64` | `double` | inexact number |
 | boolean | `bool` | `boolean` | `bool` | `bool` | `bool` | `#t` / `#f` |
 | string | `string` | `string` | `str` | `String` | `char*` | string |
 | array | `[]any` | `Array` | `list` | `Vec<Value>` | array struct | vector |
 | object | `map[string]any` | `object` | `dict` | `HashMap` | object struct | alist |
-| bytes | `[]byte` | `Uint8Array` | `bytes` | `Vec<u8>` | byte array | tagged list |
+| bytes | `[]byte` | `Uint8Array` | `bytes` | `Vec<u8>` | byte array | bytevector |
 | symbol | `yay.Symbol` | frozen symbol record | `Symbol` | `Value::Symbol` | `YAY_SYMBOL` | symbol |
 | tagged | `yay.Tagged` | frozen tagged record | `Tagged` | `Value::Tagged` | `YAY_TAGGED` | `tagged` record |
 | reference | `yay.Reference` | caller-decoded value | `Reference` | `Value::Reference` | `YAY_REFERENCE` | `reference` record |

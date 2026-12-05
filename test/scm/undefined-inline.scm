@@ -1,1 +1,1 @@
-#(yay-undefined (("a" . yay-undefined)))
+#(*unspecified* (("a" . *unspecified*)))

@@ -8,7 +8,7 @@ after symbols. An object member whose value is undefined remains present, and
 `undefined: 1` continues to use the string key `"undefined"`. JavaScript uses
 `undefined`; Rust `Value::Undefined`; Python the `UNDEFINED` singleton; Go
 `yay.Undefined{}`; C `YAY_UNDEFINED`; Java `Undefined.INSTANCE`; and Scheme
-`yay-undefined`. YSON and JSON use the smallcaps spelling `"#undefined"`, CBOR
+Guile's unspecified value, `*unspecified*`. YSON and JSON use the smallcaps spelling `"#undefined"`, CBOR
 uses simple value 23, SHON gains `-u`, and YAML and TOML refuse it.
 
 **CBOR carries every YAY integer.** Integers beyond CBOR's native range use
@@ -16,10 +16,13 @@ the standard positive and negative bignum tags 2 and 3 over a byte string.
 Values in the native range keep their preferred native encoding; bignums with
 leading zero bytes are accepted when read.
 
-**Breaking: Scheme null is distinct from a symbol.** The Scheme reader now
-returns the record value `yay-null`, recognized by `yay-null?`, for YAY
-`null`. Native Scheme symbols remain the representation of YAY symbols, so
-`null` and `(null)` no longer collide.
+**Breaking: Scheme speaks Guile.** The Scheme reader now returns Guile's
+`#nil` for YAY `null` (named `yay-null`, recognized by `yay-null?`), distinct
+from `'()`, `#f` and the symbol `null`, so `null` and `(null)` no longer
+collide. Byte arrays are R6RS bytevectors, `#vu8(...)`, instead of
+`(bytevector ...)` tagged lists. `yay -t scheme` and the Scheme writer
+spell a symbol `'method-name` when its name is an ordinary identifier, and
+`(string->symbol "...")` otherwise.
 
 **Writers refuse text YAY cannot represent.** A writer rejects a string, key,
 tag or symbol name containing a lone UTF-16 surrogate or invalid UTF-8 with

@@ -1,1 +1,1 @@
-(string->symbol "a")
+'a

@@ -1,1 +1,1 @@
-(make-tagged "tag" (string->symbol "symbol"))
+(make-tagged "tag" 'symbol)

@@ -1,1 +1,1 @@
-(("a" . (string->symbol "rgb")) ("b" . 1))
+(("a" . 'rgb) ("b" . 1))

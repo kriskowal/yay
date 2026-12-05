@@ -1,1 +1,1 @@
-(string->symbol "method-name")
+'method-name

@@ -512,8 +512,10 @@ API = {
              + decls("java/src/main/java/com/kriskowal/yay/Reference.java", r"^    public |^public ", ("*", "/**", "//"))
              + decls("java/src/main/java/com/kriskowal/yay/Symbol.java", r"^    public |^public ", ("*", "/**", "//"))
              + decls("java/src/main/java/com/kriskowal/yay/Undefined.java", r"^    public |^public ", ("*", "/**", "//"))),
-    "scheme": ("scm/yay.scm", "scm/yay.scm, an R7RS library",
-               lambda: decls("scm/yay.scm", r"\(export |^\s*\(define \((parse-yay|yay->scheme-string)\b", (";",))),
+    "scheme": ("scm/yay-parser.scm", "scm/yay-parser.scm, loaded in Guile 3",
+               lambda: decls("scm/yay-parser.scm",
+                             r"^\(define \(?(parse-yay|yay->scheme-string|yay-equal\?|yay-null\??|yay-undefined\??)[ )]"
+                             r"|^\(define-record-type (tagged|reference)$", (";",))),
 }
 
 

@@ -1,19 +1,19 @@
 ;;; YAY Parser for Scheme
 ;;; A standalone parser that works with Guile, Chez, Chicken, etc.
 
-(use-modules (ice-9 receive) (srfi srfi-9))
+;;; Guile's own values stand for YAY's: null is Guile's #nil, undefined is
+;;; the unspecified value, *unspecified*, and byte arrays are R6RS
+;;; bytevectors, #vu8(...). #nil is neither (), #f nor a symbol under eq?,
+;;; equal? or yay-equal?, though null? and not hold for it: test for null
+;;; before testing for a list or a boolean.
 
-;; Undefined and null are distinct records, so native Scheme symbols with
-;; those names remain available to represent YAY symbols.
-(define-record-type <yay-null>
-  (%make-yay-null)
-  yay-null?)
-(define yay-null (%make-yay-null))
+(use-modules (ice-9 receive) (srfi srfi-9) (rnrs bytevectors))
 
-(define-record-type <yay-undefined>
-  (%make-yay-undefined)
-  yay-undefined?)
-(define yay-undefined (%make-yay-undefined))
+(define yay-null #nil)
+(define (yay-null? v) (eq? v #nil))
+
+(define yay-undefined *unspecified*)
+(define (yay-undefined? v) (unspecified? v))
 
 ;; Error handling
 (define (yay-error msg)
@@ -877,8 +877,7 @@
       (yay-error "Invalid hex digit"))
     (let loop ((i 0) (bytes '()))
       (if (>= i len)
-          ;; Tag as bytevector
-          (cons 'bytevector (reverse bytes))
+          (u8-list->bytevector (reverse bytes))
           (let ((hi (hex-value (string-ref hex i)))
                 (lo (hex-value (string-ref hex (+ i 1)))))
             (loop (+ i 2) (cons (+ (* hi 16) lo) bytes)))))))
@@ -896,7 +895,7 @@
     (when (string-index s #\#)
       (yay-error "Unmatched angle bracket"))
     (if (string=? s "<>")
-        (cons 'bytevector '())  ;; Empty bytevector
+        (make-bytevector 0)
         (let* ((inner (substring s 1 (- len 1))))
           ;; Check for uppercase hex digits
           (let loop ((i 0))
@@ -2410,18 +2409,11 @@
          (parser (make-parser tokens)))
     (parse-root parser)))
 
-;; Check if value is a bytevector (tagged)
-(define (bytevector? v)
-  (and (pair? v) (eq? (car v) 'bytevector)))
-
-(define (bytevector-bytes v)
-  (cdr v))
-
 ;; Convert YAY value to Scheme string representation
 (define (yay->scheme-string value)
   (cond
-   ((yay-undefined? value) "yay-undefined")
-   ((yay-null? value) "yay-null")
+   ((yay-undefined? value) "*unspecified*")
+   ((yay-null? value) "#nil")
    ((eq? value #t) "#t")
    ((eq? value #f) "#f")
    ((my-nan? value) "+nan.0")
@@ -2436,10 +2428,12 @@
           (string-append s ".0"))))
    ((string? value) (format-scheme-string value))
    ((symbol? value)
-    (string-append "(string->symbol "
-                   (format-scheme-string (symbol->string value)) ")"))
+    (let ((name (symbol->string value)))
+      (if (plain-scheme-identifier? name)
+          (string-append "'" name)
+          (string-append "(string->symbol " (format-scheme-string name) ")"))))
    ((bytevector? value)
-    (format-bytevector (bytevector-bytes value)))
+    (format-bytevector (bytevector->u8-list value)))
    ((reference? value)
     (string-append "(make-reference " (format-scheme-string (reference-uri value)) ")"))
    ((tagged? value)
@@ -2501,16 +2495,25 @@
                           (else (loop (+ i 1) (string-append acc (string c))))))))
                  "\""))
 
+;; A symbol name that reads back as itself after a quote in any Scheme: an
+;; ordinary identifier that starts with a letter or one of !$%&*/:<=>?^_~
+;; and continues with those, digits, + - . and @. Any other name, the empty
+;; name included, is written (string->symbol "..."), as binyay writes it.
+(define (plain-scheme-identifier? name)
+  (define (initial? c)
+    (or (and (char<? c #\x80) (char-alphabetic? c))
+        (string-index "!$%&*/:<=>?^_~" c)))
+  (and (> (string-length name) 0)
+       (initial? (string-ref name 0))
+       (string-every (lambda (c)
+                       (or (initial? c)
+                           (and (char<? c #\x80) (char-numeric? c))
+                           (string-index "+-.@" c)))
+                     name)))
+
 ;; Format bytevector
 (define (format-bytevector bytes)
-  (string-append "(bytevector"
-                 (if (null? bytes)
-                     ""
-                     (string-append " "
-                                    (string-join
-                                     (map number->string bytes)
-                                     " ")))
-                 ")"))
+  (string-append "#vu8(" (string-join (map number->string bytes) " ") ")"))
 
 ;; ============================================================================
 ;; YAY Equality
@@ -2527,6 +2530,9 @@
    ((and (yay-undefined? a) (yay-undefined? b)) #t)
    ;; Both null
    ((and (yay-null? a) (yay-null? b)) #t)
+   ;; Undefined or null beside anything else: #nil is null? and boolean?,
+   ;; so it must not reach the boolean or alist comparisons below
+   ((or (yay-undefined? a) (yay-undefined? b) (yay-null? a) (yay-null? b)) #f)
    ;; Both booleans
    ((and (boolean? a) (boolean? b)) (eq? a b))
    ;; Both NaN (special case: NaN = NaN for YAY equality)
@@ -2540,7 +2546,7 @@
     (string=? (symbol->string a) (symbol->string b)))
    ;; Both bytevectors
    ((and (bytevector? a) (bytevector? b))
-    (bytevector-equal? (bytevector-bytes a) (bytevector-bytes b)))
+    (bytevector=? a b))
    ;; Both vectors (arrays) - order matters
    ((and (vector? a) (vector? b))
     (vector-equal? a b))
@@ -2564,13 +2570,6 @@
            (and (pair? (car v))
                 (string? (caar v))))))
 
-;; Compare two bytevectors byte-by-byte
-(define (bytevector-equal? a b)
-  (and (= (length a) (length b))
-       (let loop ((as a) (bs b))
-         (or (null? as)
-             (and (= (car as) (car bs))
-                  (loop (cdr as) (cdr bs)))))))
 
 ;; Compare two vectors element-by-element (order matters)
 (define (vector-equal? a b)
