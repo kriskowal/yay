@@ -314,12 +314,12 @@ newline.
 [string-block-root-same-line.yay](test/yay/string-block-root-same-line.yay)
 ```yay
 ` I think you ought to know I'm feeling very depressed.
-  This will all end in tears.
+  Life? Don't talk to me about life.
 ```
 
 [string-block-root-same-line.js](test/js/string-block-root-same-line.js)
 ```js
-"I think you ought to know I'm feeling very depressed.\nThis will all end in tears.\n"
+"I think you ought to know I'm feeling very depressed.\nLife? Don't talk to me about life.\n"
 ```
 
 Backtick alone on its line produces a leading newline because content starts on
@@ -491,12 +491,12 @@ A double-quoted string.
 
 [string-inline-doublequote-basic.yay](test/yay/string-inline-doublequote-basic.yay)
 ```yay
-"This will all end in tears."
+"Life? Don't talk to me about life."
 ```
 
 [string-inline-doublequote-basic.js](test/js/string-inline-doublequote-basic.js)
 ```js
-"This will all end in tears."
+"Life? Don't talk to me about life."
 ```
 
 A single-quoted string (literal, no escapes).

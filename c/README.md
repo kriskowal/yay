@@ -485,12 +485,12 @@ Content on the same line as the backtick starts the string without a leading new
 [string-block-root-same-line.yay](https://github.com/kriskowal/yay/blob/main/test/yay/string-block-root-same-line.yay)
 ```yay
 ` I think you ought to know I'm feeling very depressed.
-  This will all end in tears.
+  Life? Don't talk to me about life.
 ```
 
 [string-block-root-same-line.c](https://github.com/kriskowal/yay/blob/main/test/c/string-block-root-same-line.c)
 ```c
-yay_string("I think you ought to know I'm feeling very depressed.\nThis will all end in tears.\n")
+yay_string("I think you ought to know I'm feeling very depressed.\nLife? Don't talk to me about life.\n")
 ```
 
 Backtick alone on its line produces a leading newline because content starts on the following line.
@@ -658,12 +658,12 @@ A double-quoted string.
 
 [string-inline-doublequote-basic.yay](https://github.com/kriskowal/yay/blob/main/test/yay/string-inline-doublequote-basic.yay)
 ```yay
-"This will all end in tears."
+"Life? Don't talk to me about life."
 ```
 
 [string-inline-doublequote-basic.c](https://github.com/kriskowal/yay/blob/main/test/c/string-inline-doublequote-basic.c)
 ```c
-yay_string("This will all end in tears.")
+yay_string("Life? Don't talk to me about life.")
 ```
 
 A single-quoted string (literal, no escapes).

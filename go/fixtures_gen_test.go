@@ -438,7 +438,7 @@ var fixtures = map[string]any{
 	"string-block-root-hash":      "# this is not a comment\nit is content\n",
 	"string-block-root-next-line": "\nI've calculated your chance of survival,\nbut I don't think you'll like it.\n",
 	"string-block-root-parens":    "a (b) c\n",
-	"string-block-root-same-line": "I think you ought to know I'm feeling very depressed.\nThis will all end in tears.\n",
+	"string-block-root-same-line": "I think you ought to know I'm feeling very depressed.\nLife? Don't talk to me about life.\n",
 	"string-block-separated-array": map[string]any{
 		"items": []any{
 			"\nBare.\n",
@@ -465,7 +465,7 @@ var fixtures = map[string]any{
 	},
 	"string-block-trailing-empty":                      "\nHello\n",
 	"string-inline-doublequote-apostrophe":             "I'm getting better!",
-	"string-inline-doublequote-basic":                  "This will all end in tears.",
+	"string-inline-doublequote-basic":                  "Life? Don't talk to me about life.",
 	"string-inline-doublequote-escaped-quote":          "He said \"yay.\" and left.",
 	"string-inline-doublequote-escapes":                "\"\\/\b\f\n\r\t☺",
 	"string-inline-doublequote-space":                  " ",

@@ -1,1 +1,1 @@
-Value::String("This will all end in tears.".into())
+Value::String("Life? Don't talk to me about life.".into())

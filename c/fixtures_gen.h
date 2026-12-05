@@ -963,7 +963,7 @@ static yay_value_t *make_expected_string_block_root_parens(void) {
 }
 
 static yay_value_t *make_expected_string_block_root_same_line(void) {
-    return yay_string("I think you ought to know I'm feeling very depressed.\nThis will all end in tears.\n");
+    return yay_string("I think you ought to know I'm feeling very depressed.\nLife? Don't talk to me about life.\n");
 }
 
 static yay_value_t *make_expected_string_block_separated_array(void) {
@@ -1017,7 +1017,7 @@ static yay_value_t *make_expected_string_inline_doublequote_apostrophe(void) {
 }
 
 static yay_value_t *make_expected_string_inline_doublequote_basic(void) {
-    return yay_string("This will all end in tears.");
+    return yay_string("Life? Don't talk to me about life.");
 }
 
 static yay_value_t *make_expected_string_inline_doublequote_escaped_quote(void) {
@@ -1584,14 +1584,14 @@ static test_fixture_t test_fixtures[] = {
     {"string_block_root_hash", "` # this is not a comment\n  it is content\n", make_expected_string_block_root_hash},
     {"string_block_root_next_line", "`\n  I've calculated your chance of survival,\n  but I don't think you'll like it.\n", make_expected_string_block_root_next_line},
     {"string_block_root_parens", "` a (b) c\n", make_expected_string_block_root_parens},
-    {"string_block_root_same_line", "` I think you ought to know I'm feeling very depressed.\n  This will all end in tears.\n", make_expected_string_block_root_same_line},
+    {"string_block_root_same_line", "` I think you ought to know I'm feeling very depressed.\n  Life? Don't talk to me about life.\n", make_expected_string_block_root_same_line},
     {"string_block_separated_array", "items:\n- `\n  Bare.\n\n- ` Same line.\n\n- title: \"a\"\n  body: `\n    Last property of a list item.\n\n- body: `\n    First property of a list item.\n\n  title: \"b\"\nnext: 1\n", make_expected_string_block_separated_array},
     {"string_block_separated_end", "title: \"end\"\nbody: `\n  The last thing in the file\n\n  ends at the end of the file.\n", make_expected_string_block_separated_end},
     {"string_block_separated_nested", "outer:\n  inner:\n    text: `\n      Two levels in.\n\n  sibling: `\n    One level in.\n\nafter: 1\n", make_expected_string_block_separated_nested},
     {"string_block_separated_property", "message: `\n  We shall fight on the beaches.\n\n  We shall never surrender.\n\nnext: 1\n", make_expected_string_block_separated_property},
     {"string_block_trailing_empty", "`\n  Hello\n\n\n", make_expected_string_block_trailing_empty},
     {"string_inline_doublequote_apostrophe", "\"I'm getting better!\"\n", make_expected_string_inline_doublequote_apostrophe},
-    {"string_inline_doublequote_basic", "\"This will all end in tears.\"\n", make_expected_string_inline_doublequote_basic},
+    {"string_inline_doublequote_basic", "\"Life? Don't talk to me about life.\"\n", make_expected_string_inline_doublequote_basic},
     {"string_inline_doublequote_escaped_quote", "\"He said \\\"yay.\\\" and left.\"\n", make_expected_string_inline_doublequote_escaped_quote},
     {"string_inline_doublequote_escapes", "\"\\\"\\\\\\/\\b\\f\\n\\r\\t\\u{263A}\"\n", make_expected_string_inline_doublequote_escapes},
     {"string_inline_doublequote_space", "\" \"\n", make_expected_string_inline_doublequote_space},
