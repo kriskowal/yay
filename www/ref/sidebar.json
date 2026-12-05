@@ -4,10 +4,6 @@
     "link": "/"
   },
   {
-    "label": "Implementation guide",
-    "link": "/guide/"
-  },
-  {
     "label": "The language",
     "items": [
       {
@@ -93,5 +89,9 @@
         "link": "/bin/meh/"
       }
     ]
+  },
+  {
+    "label": "Implementation guide",
+    "link": "/guide/"
   }
 ]

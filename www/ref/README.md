@@ -33,6 +33,11 @@ shows from the first paint, reads it from `?lang=` (a deep link), else from
 the last choice kept in `localStorage`, carries it on links to other language
 pages, and keeps the URL in step. Without JavaScript every port's value shows.
 
+The implementation guide, last in the sidebar, is the repository's
+`GUIDE.md` rendered as it stands: `gen.py` takes its title for the page
+title and points its links to repository files (`GRAMMAR.md`, `CLI.md`) at
+GitHub. Edit `GUIDE.md`, never `guide.md`, and regenerate.
+
 The site is unlisted: every page carries `noindex`, there is no sitemap (no
 `site` in `astro.config.mjs`), and Pagefind search is off. Astro's telemetry
 is off in the npm scripts.

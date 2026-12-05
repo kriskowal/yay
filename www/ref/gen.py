@@ -794,42 +794,41 @@ The whole language at a glance:
     page("index.md", f"YAY {VERSION} reference", f"The YAY {VERSION} reference.", body, "Overview")
 
 
+GUIDE = os.path.join(ROOT, "GUIDE.md")
+GITHUB = "https://github.com/kriskowal/yay/blob/main/"
+
+
 def gen_guide():
-    body = """
-This implementation guide complements the [language reference](/yay/3.0.0/ref/)
-and the repository's complete [`GUIDE.md`](https://github.com/kriskowal/yay/blob/main/GUIDE.md).
-All seven ports share the corpus, exact refusal messages, and these twelve
-value kinds.
+    """Render the repository's GUIDE.md as the reference's last page.
 
-| YAY value | Rust | JavaScript | Python | Go | C | Java | Scheme |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| undefined | `Value::Undefined` | `undefined` | `UNDEFINED` | `yay.Undefined{}` | `YAY_UNDEFINED` | `Undefined.INSTANCE` | `yay-undefined` |
-| null | `None` | `null` | `None` | `nil` | `YAY_NULL` | `null` | `yay-null` |
-| symbol | `Value::Symbol` | frozen symbol record | `Symbol` | `yay.Symbol` | `YAY_SYMBOL` | `Symbol` | native symbol |
-| tagged | `Value::Tagged` | frozen tagged record | `Tagged` | `yay.Tagged` | `YAY_TAGGED` | `Tagged` | `tagged` record |
-| reference | `Value::Reference` | caller-decoded value | `Reference` | `yay.Reference` | `YAY_REFERENCE` | `Reference` | `reference` record |
-
-The other kinds are booleans, arbitrary-precision integers, binary64 floats,
-Unicode-scalar strings, byte arrays, arrays, and string-keyed objects. Writers
-must refuse lone surrogates or invalid UTF-8 at every construction and
-transcoding boundary.
-
-## Release checks
-
-- Run each port's suite against the same corpus commit.
-- Run `scripts/check-missing.sh` so every valid case has one expected value
-  per port and every invalid case has its exact error ledger.
-- Keep generator output byte-identical after regeneration.
-- Use YSON for lossless JSON-shaped interchange; plain JSON cannot carry every
-  YAY value kind.
-"""
-    page("guide.md", "Implementation guide", "Implementing all twelve YAY 3.0.0 value kinds.", body,
-         "Implementation guide")
+    GUIDE.md is the one text: its title becomes the page title, a link to a
+    repository file (GRAMMAR.md, CLI.md) becomes a link to that file on
+    GitHub, and nothing else changes, so the guide is edited in GUIDE.md
+    alone."""
+    text = g.read(GUIDE)
+    first, _, rest = text.partition("\n")
+    if not first.startswith("# "):
+        sys.exit("GUIDE.md: the first line is not its title")
+    body = re.sub(r"\]\(([A-Z][A-Z0-9_-]*\.md)(#[\w-]+)?\)",
+                  lambda m: f"]({GITHUB}{m.group(1)}{m.group(2) or ''})", rest)
+    if re.search(r"\]\((?!https?:|#)[^)]*\)", body):
+        sys.exit("GUIDE.md: a relative link the reference cannot resolve")
+    front = {"title": "Implementation guide",
+             "description": "The repository's guide for implementers and contributors: "
+                            "invariants, the parser pipeline, type mapping, errors, fixtures and pitfalls.",
+             "sidebar": {"label": "Implementation guide"}}
+    head = "---\n" + "".join(f"{k}: {json.dumps(v, ensure_ascii=False)}\n" for k, v in front.items()) + "---\n\n"
+    note = block(
+        '<p class="dim">This page is the repository\'s '
+        f'<a href="{GITHUB}GUIDE.md"><code>GUIDE.md</code></a>, rendered by '
+        '<code>www/ref/gen.py</code>; edit <code>GUIDE.md</code>, not this page.</p>')
+    path = os.path.join(DOCS, "guide.md")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(head + body.strip() + "\n\n" + note + "\n")
 
 
 SIDEBAR = [
     {"label": "Overview", "link": "/"},
-    {"label": "Implementation guide", "link": "/guide/"},
     {"label": "The language", "items": [
         {"label": "Data model", "link": "/language/"},
     ] + [
@@ -842,6 +841,7 @@ SIDEBAR = [
      [{"label": n, "link": f"/lib/{k}/"} for k, n, *_ in g.PORTS]},
     {"label": "Command line", "items": [{"label": "The yay command", "link": "/bin/"},
                                         {"label": "Reformatting MEH to YAY", "link": "/bin/meh/"}]},
+    {"label": "Implementation guide", "link": "/guide/"},
 ]
 
 
