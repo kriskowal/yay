@@ -813,9 +813,11 @@ See all JSON corpus fixtures in [All cases: JSON]({link_fn('cases/', 'json')}).
 
 {r.corpus_yay_to_target("cbor", "cbor", "number-float-nan", "cbor", title="5b. Float: NaN and infinities as 9-byte binary64")}
 
-{r.corpus_yay_to_target("cbor", "cbor", "string-inline-doublequote-basic", "cbor", title="6a. Short UTF-8 text string (length in initial HEAD byte)")}
+{r.corpus_yay_to_target("cbor", "cbor", "string-inline-doublequote-apostrophe", "cbor", title="6a. Short UTF-8 text string (length in initial HEAD byte)")}
 
-{r.corpus_yay_to_target("cbor", "cbor", "string-multiline-concat", "cbor", title="6b. Longer UTF-8 text string (1-byte extended LEN following 0x78)")}
+{r.corpus_yay_to_target("cbor", "cbor", "string-inline-doublequote-basic", "cbor", title="6b. UTF-8 text string of 24 bytes or more (1-byte extended LEN following 0x78)")}
+
+{r.corpus_yay_to_target("cbor", "cbor", "string-multiline-concat", "cbor", title="6c. Longer UTF-8 text string (1-byte extended LEN following 0x78)")}
 
 {r.corpus_yay_to_target("cbor", "cbor", "bytearray-inline-even", "cbor", title="7. Byte array (major type 2 byte string)")}
 
