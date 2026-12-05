@@ -17,7 +17,7 @@ The kinds whose syntax has several forms retain extended articles:
 - [Arrays](/yay/3.0.0/ref/language/05-arrays/): every form and its grammar.
 - [Objects](/yay/3.0.0/ref/language/06-objects/): every form and its grammar.
 
-[Errors](/yay/3.0.0/ref/errors/) has every invalid case and the message each port reports, and [All cases](/yay/3.0.0/ref/cases/) lists every valid case by rule.
+[Errors](/yay/3.0.0/ref/errors/) has every invalid case and the message each port reports, and [All cases](/yay/3.0.0/ref/cases/) lists every valid case and transcoding fixture.
 
 The whole language at a glance:
 
@@ -25,7 +25,7 @@ The whole language at a glance:
 
 ## Tools
 
-- [Transcoding](/yay/3.0.0/ref/transcoding/): YAY to and from MEH, CBOR, JSON, YAML, TOML and Markdown, case by case.
+- [Transcoding](/yay/3.0.0/ref/transcoding/): YAY to and from YSON, JSON, CBOR, YAML, TOML, Markdown and MEH, by language pair and direction.
 - [Libraries](/yay/3.0.0/ref/lib/): the seven ports and their APIs.
 - [The `yay` command](/yay/3.0.0/ref/bin/): every option and format, with runs.
 - [Reformatting MEH to YAY](/yay/3.0.0/ref/bin/meh/), and rewriting files in place.

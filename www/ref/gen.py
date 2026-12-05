@@ -35,6 +35,9 @@ ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 DOCS = os.path.join(HERE, "src", "content", "docs")
 BASE = "/yay/3.0.0/ref/"
 
+sys.path.insert(0, HERE)
+import transcoding
+
 spec = importlib.util.spec_from_file_location("genref", os.path.join(ROOT, "scripts", "gen-ref.py"))
 g = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(g)
@@ -368,16 +371,19 @@ def sections():
 
 def gen_cases():
     good = by_section("yay")
-    body = ["Every valid case in the corpus, by rule. The [data model](" + link("language/") +
-            ") shows every value kind with a representative case; this appendix shows them all, with the value the "
-            "JavaScript port reads. Each port's values are on its [library](" + link("lib/") + ") page.\n"]
+    body = ["Every valid YAY case in the corpus, by rule, followed by the exhaustive "
+            "[transcoding cases](" + link("cases/", "transcoding-cases") + "). The [data model](" + link("language/") +
+            ") and [transcoding guide](" + link("transcoding/") + ") walk through each feature with representative "
+            "examples; this appendix lists every corpus fixture. Each port's values are on its [library](" +
+            link("lib/") + ") page.\n"]
     for anchor, title, *_ in sections():
         names = good.get(anchor, [])
         if not names:
             continue
         body.append(f"## {title}\n")
         body.append(block(f'<p class="dim">{len(names)} cases.</p>' + "".join(g.yay_case(n) for n in names)) + "\n")
-    page("cases.md", "All cases", f"Every valid YAY {VERSION} corpus case, by rule.", "\n".join(body),
+    body.append(transcoding.render_all_transcode_cases(g, TEST, visible, block, link))
+    page("cases.md", "All cases", f"Every valid YAY {VERSION} and transcoding corpus case.", "\n".join(body),
          "All cases (appendix)")
 
 
@@ -427,15 +433,13 @@ def relink(body, depth_from):
     return body
 
 
-def gen_transcoding_and_lib():
+def gen_transcoding_and_lib(yay_bin):
+    narrative = transcoding.render_transcoding_narrative(g, TEST, yay_bin, visible, block, link)
+    page("transcoding.md", "Transcoding",
+         f"YAY {VERSION}: transcoding between YAY, YSON, JSON, CBOR, YAML, TOML, Markdown and MEH.",
+         narrative)
     g.write, g.page = capture_write, capture_page
-    g.gen_transcodes(None)
     g.gen_lib(None)
-    _t, body = captured.pop("transcodes/index.html")
-    body = re.sub(r"<h1>.*?</h1>", "", body, count=1)
-    body = body.replace("transcodes", "transcoding")
-    page("transcoding.md", "Transcoding", f"YAY {VERSION}: reading and writing other formats, case by case.",
-         block(relink(body, "transcoding")))
     _t, body = captured.pop("lib/index.html")
     page("lib/index.md", "Libraries", f"The seven YAY {VERSION} ports.",
          block(relink(re.sub(r"<h1>.*?</h1>", "", body, count=1), "lib")))
@@ -712,7 +716,7 @@ def _gen_meh(r):
         return r.run(*a, **k)[0]
 
     body = f"""
-MEH, for "Meh, close enough to YAY", is the lenient reading of YAY. It accepts what strict YAY refuses, such as extra spaces inside brackets and after commas, trailing spaces, uppercase hexadecimal digits and exponents, and a tag without its space, and `yay` reads it by default. Written back, it is canonical YAY. The corpus pairs each loose spelling, `test/meh/NAME.VARIANT.meh`, with the YAY it becomes, `test/meh/NAME.yay`; [Transcoding]({link("transcoding/", "meh")}) lists them all.
+MEH, for "Meh, close enough to YAY", is the lenient reading of YAY. It accepts what strict YAY refuses, such as extra spaces inside brackets and after commas, trailing spaces, uppercase hexadecimal digits and exponents, and a tag without its space, and `yay` reads it by default. Written back, it is canonical YAY. The corpus pairs each loose spelling, `test/meh/NAME.VARIANT.meh`, with the YAY it becomes, `test/meh/NAME.yay`; [Transcoding]({link("transcoding/", "meh")}) walks through the normalization rules, and [All cases]({link("cases/", "meh")}) lists them all.
 
 ## A loose file
 
@@ -778,7 +782,7 @@ The kinds whose syntax has several forms retain extended articles:
 
 {articles}
 
-[Errors]({link("errors/")}) has every invalid case and the message each port reports, and [All cases]({link("cases/")}) lists every valid case by rule.
+[Errors]({link("errors/")}) has every invalid case and the message each port reports, and [All cases]({link("cases/")}) lists every valid case and transcoding fixture.
 
 The whole language at a glance:
 
@@ -786,7 +790,7 @@ The whole language at a glance:
 
 ## Tools
 
-- [Transcoding]({link("transcoding/")}): YAY to and from MEH, CBOR, JSON, YAML, TOML and Markdown, case by case.
+- [Transcoding]({link("transcoding/")}): YAY to and from YSON, JSON, CBOR, YAML, TOML, Markdown and MEH, by language pair and direction.
 - [Libraries]({link("lib/")}): the seven ports and their APIs.
 - [The `yay` command]({link("bin/")}): every option and format, with runs.
 - [Reformatting MEH to YAY]({link("bin/meh/")}), and rewriting files in place.
@@ -854,7 +858,12 @@ def check(dist):
     texts = {p: g.read(p) for p in pages}
     for p, text in texts.items():
         cited |= set(re.findall(r'data-case="test/([^"]+)"', text))
-        ids = set(re.findall(r'id="([^"]+)"', text))
+        all_ids = re.findall(r'id="([^"]+)"', text)
+        ids = set()
+        for i in all_ids:
+            if i in ids:
+                problems.append(f"{p}: duplicate id #{i}")
+            ids.add(i)
         for attr, href in re.findall(r'(href|src)="([^"]+)"', text):
             if re.match(r"https?:|mailto:|data:", href):
                 if re.match(r"https?:", href) and attr == "src":
@@ -911,8 +920,9 @@ def main():
     gen_language()
     gen_errors()
     gen_cases()
-    gen_transcoding_and_lib()
-    gen_bin(os.path.abspath(a.yay_bin))
+    yay_bin = os.path.abspath(a.yay_bin)
+    gen_transcoding_and_lib(yay_bin)
+    gen_bin(yay_bin)
     with open(os.path.join(HERE, "sidebar.json"), "w") as f:
         json.dump(SIDEBAR, f, indent=2)
         f.write("\n")

@@ -33,6 +33,8 @@ shows from the first paint, reads it from `?lang=` (a deep link), else from
 the last choice kept in `localStorage`, carries it on links to other language
 pages, and keeps the URL in step. Without JavaScript every port's value shows.
 
+The transcoding page (`transcoding.py`) walks each language pair and direction (YSON, JSON, CBOR, YAML, TOML, Markdown Mehdown/Yaydown, MEH, and host-language literal targets) in data-model order, checking every example and command against `binyay` when generated and annotating CBOR wire bytes by role (`HEAD`, `LEN`, `TAG`, `DATA`) with an accessible legend. The 588 exhaustive transcoding corpus cases live in the "All cases" appendix alongside the valid YAY cases.
+
 The implementation guide, last in the sidebar, is the repository's
 `GUIDE.md` rendered as it stands: `gen.py` takes its title for the page
 title and points its links to repository files (`GRAMMAR.md`, `CLI.md`) at

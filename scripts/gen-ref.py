@@ -96,8 +96,9 @@ TRANSCODES = [
     ("from-cbor", "CBOR, to YAY", "from-cbor",
      "CBOR read back as YAY, and the CBOR that has no YAY value."),
     ("json", "JSON", "json",
-     "JSON read as YAY. A JSON number with a fraction or exponent is a float; "
-     "the rest are integers."),
+     "Corpus values that have a JSON form written as JSON. Read back with <code>-f json</code>, "
+     "every JSON number becomes a YAY float; use YSON (<code>-f yson</code>, <code>-t yson</code>) "
+     "to preserve integers, byte arrays, and YAY extensions."),
     ("yaml", "YAML, from YAY", "yaml",
      "Each corpus value written as YAML."),
     ("from-yaml", "YAML, to YAY", "from-yaml",
@@ -114,8 +115,8 @@ TRANSCODES = [
      "Markdown with front matter read as an object: Mehdown, <code>-f md</code>."),
     ("md", "Markdown, loose spellings", "md",
      "Front matter spelled loosely, and the formatted document it becomes."),
-    ("nmd", "Markdown that is not Mehdown", "nmd",
-     "Markdown the reader refuses."),
+    ("nmd", "Markdown that is not Yaydown", "nmd",
+     "Markdown that strict Yaydown (<code>-f yd</code>) refuses."),
 ]
 
 CSS = """

@@ -4,7 +4,7 @@ description: "Turning loose MEH into canonical YAY with yay."
 sidebar: {"label": "Reformatting MEH to YAY"}
 ---
 
-MEH, for "Meh, close enough to YAY", is the lenient reading of YAY. It accepts what strict YAY refuses, such as extra spaces inside brackets and after commas, trailing spaces, uppercase hexadecimal digits and exponents, and a tag without its space, and `yay` reads it by default. Written back, it is canonical YAY. The corpus pairs each loose spelling, `test/meh/NAME.VARIANT.meh`, with the YAY it becomes, `test/meh/NAME.yay`; [Transcoding](/yay/3.0.0/ref/transcoding/#meh) lists them all.
+MEH, for "Meh, close enough to YAY", is the lenient reading of YAY. It accepts what strict YAY refuses, such as extra spaces inside brackets and after commas, trailing spaces, uppercase hexadecimal digits and exponents, and a tag without its space, and `yay` reads it by default. Written back, it is canonical YAY. The corpus pairs each loose spelling, `test/meh/NAME.VARIANT.meh`, with the YAY it becomes, `test/meh/NAME.yay`; [Transcoding](/yay/3.0.0/ref/transcoding/#meh) walks through the normalization rules, and [All cases](/yay/3.0.0/ref/cases/#meh) lists them all.
 
 ## A loose file
 

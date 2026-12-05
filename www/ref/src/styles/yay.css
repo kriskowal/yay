@@ -42,6 +42,19 @@
   --sl-color-black: #1f232b;
   --yay-code-bg: #262b35;
   --yay-border: #3b4252;
+  /* Four CBOR byte-interpretation colors (WCAG AAA >= 11.7:1 in dark theme). */
+  --cb-head-bg: #172554;
+  --cb-head-fg: #dbeafe;
+  --cb-head-bd: #60a5fa;
+  --cb-len-bg: #3b2506;
+  --cb-len-fg: #fef08a;
+  --cb-len-bd: #facc15;
+  --cb-tag-bg: #3b0764;
+  --cb-tag-fg: #f3e8ff;
+  --cb-tag-bd: #c084fc;
+  --cb-data-bg: #06362d;
+  --cb-data-fg: #d1fae5;
+  --cb-data-bd: #34d399;
 }
 
 :root[data-theme='light'] {
@@ -59,6 +72,19 @@
   --sl-color-black: #ffffff;
   --yay-code-bg: #f4f4f5;
   --yay-border: #e5e7eb;
+  /* Four CBOR byte-interpretation colors (WCAG AAA >= 8.3:1 in light theme). */
+  --cb-head-bg: #eff6ff;
+  --cb-head-fg: #1e3a8a;
+  --cb-head-bd: #2563eb;
+  --cb-len-bg: #fefce8;
+  --cb-len-fg: #713f12;
+  --cb-len-bd: #b45309;
+  --cb-tag-bg: #faf5ff;
+  --cb-tag-fg: #581c87;
+  --cb-tag-bd: #7e22ce;
+  --cb-data-bg: #ecfdf5;
+  --cb-data-fg: #064e3b;
+  --cb-data-bd: #059669;
 }
 
 .yay-site-title { display: flex; align-items: baseline; gap: 0.6rem; white-space: nowrap; }
@@ -115,6 +141,121 @@
 .sl-markdown-content .grammar { border-left: 3px solid var(--yay-border); padding-left: 0.8rem; }
 
 .sl-markdown-content h3 { font-size: 1.3rem; }
+.sl-markdown-content h4 { font-size: 1.05rem; margin-top: 1.25rem; }
+.sl-markdown-content .matrix-wrap { overflow-x: auto; max-width: 100%; }
+
+/* Annotated CBOR bytes: four consistent colors, distinct border styles,
+   always-visible inline role badges, and an accessible legend. */
+.sl-markdown-content .cbor-legend {
+  border: 1px solid var(--yay-border);
+  border-radius: 10px;
+  padding: 0.65rem 0.85rem;
+  margin: 0.8rem 0;
+  background: var(--yay-code-bg);
+}
+.sl-markdown-content .cbor-legend-title {
+  font-weight: 700;
+  font-size: 0.9rem;
+  margin: 0 0 0.45rem;
+}
+.sl-markdown-content .cbor-legend-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.5rem 0.85rem;
+  margin: 0;
+}
+.sl-markdown-content .cbor-legend-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  margin: 0;
+}
+.sl-markdown-content .cbor-legend-desc {
+  font-size: 0.82rem;
+  line-height: 1.4;
+  margin: 0;
+}
+.sl-markdown-content .cbor-bytes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.4rem;
+  background: var(--yay-code-bg);
+  border-radius: 8px;
+  padding: 0.55rem 0.7rem;
+  margin: 0.3rem 0 0.6rem;
+}
+.sl-markdown-content .cbor-legend *,
+.sl-markdown-content .cbor-bytes * {
+  margin-top: 0;
+}
+.sl-markdown-content .cb {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.28rem 0.35rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 6px;
+  line-height: 1.35;
+  max-width: 100%;
+}
+.sl-markdown-content .cb-head {
+  background: var(--cb-head-bg);
+  color: var(--cb-head-fg);
+  border: 1.5px solid var(--cb-head-bd);
+}
+.sl-markdown-content .cb-len {
+  background: var(--cb-len-bg);
+  color: var(--cb-len-fg);
+  border: 1.5px dashed var(--cb-len-bd);
+}
+.sl-markdown-content .cb-tag {
+  background: var(--cb-tag-bg);
+  color: var(--cb-tag-fg);
+  border: 3px double var(--cb-tag-bd);
+}
+.sl-markdown-content .cb-data {
+  background: var(--cb-data-bg);
+  color: var(--cb-data-fg);
+  border: 1.5px dotted var(--cb-data-bd);
+}
+.sl-markdown-content .cb-role {
+  font-family: var(--sl-font);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding-right: 0.32rem;
+  border-right: 1px solid currentColor;
+}
+.sl-markdown-content .cb .cb-hex {
+  font-family: var(--sl-font-mono);
+  font-size: 0.84rem;
+  font-weight: 700;
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  border-radius: 0;
+  overflow-wrap: anywhere;
+}
+.sl-markdown-content .cb-gloss {
+  font-family: var(--sl-font);
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: inherit;
+}
+@media (forced-colors: active) {
+  .sl-markdown-content .cb {
+    forced-color-adjust: none;
+    background: Canvas;
+    color: CanvasText;
+  }
+  .sl-markdown-content .cb-head { border: 2px solid Highlight; }
+  .sl-markdown-content .cb-len { border: 2px dashed Highlight; }
+  .sl-markdown-content .cb-tag { border: 3px double Highlight; }
+  .sl-markdown-content .cb-data { border: 2px dotted CanvasText; }
+}
 
 /* The target-language selector on the language pages (public/lang.js sets
    data-port on <html>; without it every port's value shows). */
