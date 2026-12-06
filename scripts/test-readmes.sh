@@ -95,7 +95,7 @@ find_lang_dirs() {
     local name
     name=$(basename "$dir")
     case "$name" in
-    test | scripts | npm | homebrew | .github | docs | vim | vscode | www) continue ;;
+    test | scripts | npm | homebrew | .github | docs | vim | vscode | www | tower-review) continue ;;
     esac
     if [[ -f "$dir/README.md" ]]; then
       echo "$name"
