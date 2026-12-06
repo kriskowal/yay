@@ -36,18 +36,82 @@ Parses a YAY document string and returns the corresponding Scheme value.
 
 Converts a parsed YAY value to its Scheme string representation.
 
+### `(make-tagged tag payload)`
+
+A tagged value, `'X-1' (com.example/sku)` or a block below `key: (tag)`:
+a record `tagged` with the tag, a string, and the payload, any value, read
+with `tagged-tag` and `tagged-payload` and recognized by `tagged?`.
+`yay-equal?` holds for equal tags and payloads; a tagged value never
+equals its payload. YAY gives no tag a meaning.
+
+```scheme
+(parse-yay "count: 10 (s)\n")
+;; (("count" . #<tagged tag: "s" payload: 10>))
+```
+
+### `(make-reference uri)`
+
+A reference, `<https://example.com/>`: a record `reference` with the URI
+or IRI, held as written, without its angle brackets, read with
+`reference-uri` and recognized by `reference?`. YAY never dereferences it.
+`yay-equal?` holds for references with the same text; a reference never
+equals a string. `make-reference` raises an error for text that is not a
+reference's (a lowercase scheme, a colon, URI or IRI characters and
+well-formed percent-encodings).
+
+```scheme
+(parse-yay "<ocapn://a.tcp> (Counter)\n")
+;; #<tagged tag: "Counter" payload: #<reference uri: "ocapn://a.tcp">>
+```
+
+### Symbols
+
+A symbol, `(method-name)`, is a native interned Scheme symbol, written
+`'method-name`. Two symbols with the same name are equal by name; a symbol
+never equals a string or a tagged value with the same text. A name that is
+not an ordinary identifier, the empty name among them, is written
+`(string->symbol "...")`.
+
+```scheme
+(parse-yay "(method-name)\n")
+;; method-name
+
+(parse-yay "(symbol) (tag)\n")
+;; #<tagged tag: "tag" payload: symbol>
+```
+
+### Undefined and null
+
+YAY `null` is Guile's `#nil` and YAY `undefined` is Guile's unspecified
+value, `*unspecified*`; `yay-null` and `yay-undefined` name them, and
+`yay-null?` and `yay-undefined?` recognize them. `#nil` is not `eq?`,
+`eqv?` or `equal?` to `'()` or `#f`, so null stays distinct from the empty
+object and from false, but `null?` and `not` hold for it: test for null
+before testing for a list or a boolean, as `yay-equal?` does. Native symbols
+such as `(undefined)` and `(null)` remain distinct from both values.
+
+```scheme
+(parse-yay "null\n")      ;; #nil
+(parse-yay "undefined\n") ;; *unspecified*
+(parse-yay "<000000>\n")  ;; #vu8(0 0 0)
+```
+
 ## Type Mapping
 
 | YAY Type | Scheme Type | Notes |
 |----------|-------------|-------|
-| `null` | `'null` | Symbol |
+| `undefined` | `*unspecified*` | `yay-undefined`; `yay-undefined?` |
+| `null` | `#nil` | `yay-null`; `yay-null?`. Not `'()` or `#f` |
 | big integer | exact integer | Arbitrary precision |
 | float64 | inexact number | Including `+inf.0`, `-inf.0`, `+nan.0` |
 | boolean | `#t` / `#f` | |
 | string | string | |
 | array | vector | `#(...)` |
 | object | alist | `((key . value) ...)` |
-| bytes | tagged list | `(bytevector b1 b2 ...)` |
+| bytes | R6RS bytevector | `#vu8(b1 b2 ...)` |
+| tagged | record `tagged` | `(make-tagged tag payload)` |
+| reference | record `reference` | `(make-reference uri)` |
+| symbol | native interned symbol | `'name`, or `(string->symbol name)` |
 
 # YAY Format
 
@@ -99,7 +163,7 @@ null
 
 [null-literal.scm](https://github.com/kriskowal/yay/blob/main/test/scm/null-literal.scm)
 ```scheme
-'null
+#nil
 ```
 
 ## Booleans
@@ -309,12 +373,12 @@ Content on the same line as the backtick starts the string without a leading new
 [string-block-root-same-line.yay](https://github.com/kriskowal/yay/blob/main/test/yay/string-block-root-same-line.yay)
 ```yay
 ` I think you ought to know I'm feeling very depressed.
-  This will all end in tears.
+  Life? Don't talk to me about life.
 ```
 
 [string-block-root-same-line.scm](https://github.com/kriskowal/yay/blob/main/test/scm/string-block-root-same-line.scm)
 ```scheme
-"I think you ought to know I'm feeling very depressed.\nThis will all end in tears.\n"
+"I think you ought to know I'm feeling very depressed.\nLife? Don't talk to me about life.\n"
 ```
 
 Backtick alone on its line produces a leading newline because content starts on the following line.
@@ -464,12 +528,12 @@ A double-quoted string.
 
 [string-inline-doublequote-basic.yay](https://github.com/kriskowal/yay/blob/main/test/yay/string-inline-doublequote-basic.yay)
 ```yay
-"This will all end in tears."
+"Life? Don't talk to me about life."
 ```
 
 [string-inline-doublequote-basic.scm](https://github.com/kriskowal/yay/blob/main/test/scm/string-inline-doublequote-basic.scm)
 ```scheme
-"This will all end in tears."
+"Life? Don't talk to me about life."
 ```
 
 A single-quoted string (literal, no escapes).
@@ -623,7 +687,7 @@ Inline arrays use JSON-style bracket syntax with strict spacing rules: no space 
 
 [array-inline-bytearray.scm](https://github.com/kriskowal/yay/blob/main/test/scm/array-inline-bytearray.scm)
 ```scheme
-#((bytevector 176 181) (bytevector 202 254))
+#(#vu8(176 181) #vu8(202 254))
 ```
 
 [array-inline-nested.yay](https://github.com/kriskowal/yay/blob/main/test/yay/array-inline-nested.yay)
@@ -739,7 +803,7 @@ At root level, hex may appear on the same line after `> `.
 
 [bytearray-block-basic.scm](https://github.com/kriskowal/yay/blob/main/test/scm/bytearray-block-basic.scm)
 ```scheme
-(bytevector 176 181 192 255)
+#vu8(176 181 192 255)
 ```
 
 [bytearray-block-comment-only.yay](https://github.com/kriskowal/yay/blob/main/test/yay/bytearray-block-comment-only.yay)
@@ -750,18 +814,18 @@ At root level, hex may appear on the same line after `> `.
 
 [bytearray-block-comment-only.scm](https://github.com/kriskowal/yay/blob/main/test/scm/bytearray-block-comment-only.scm)
 ```scheme
-(bytevector 176 181 192 255)
+#vu8(176 181 192 255)
 ```
 
 [bytearray-block-hex-and-comment.yay](https://github.com/kriskowal/yay/blob/main/test/yay/bytearray-block-hex-and-comment.yay)
 ```yay
-> b0b5 # first chunk
-  c0ff # second chunk
+> b0b5  # first chunk
+  c0ff  # second chunk
 ```
 
 [bytearray-block-hex-and-comment.scm](https://github.com/kriskowal/yay/blob/main/test/scm/bytearray-block-hex-and-comment.scm)
 ```scheme
-(bytevector 176 181 192 255)
+#vu8(176 181 192 255)
 ```
 
 In property context, `>` must be followed only by a comment or newline.
@@ -775,7 +839,7 @@ data: >
 
 [bytearray-block-property.scm](https://github.com/kriskowal/yay/blob/main/test/scm/bytearray-block-property.scm)
 ```scheme
-(("data" . (bytevector 176 181 192 255 238 250 202 222)))
+(("data" . #vu8(176 181 192 255 238 250 202 222)))
 ```
 
 [bytearray-block-property-comment.yay](https://github.com/kriskowal/yay/blob/main/test/yay/bytearray-block-property-comment.yay)
@@ -786,7 +850,7 @@ data: > # raw bytes
 
 [bytearray-block-property-comment.scm](https://github.com/kriskowal/yay/blob/main/test/scm/bytearray-block-property-comment.scm)
 ```scheme
-(("data" . (bytevector 176 181 192 255)))
+(("data" . #vu8(176 181 192 255)))
 ```
 
 ## Inline Byte Arrays
@@ -801,7 +865,7 @@ Hexadecimal must be lowercase.
 
 [bytearray-inline-empty.scm](https://github.com/kriskowal/yay/blob/main/test/scm/bytearray-inline-empty.scm)
 ```scheme
-(bytevector)
+#vu8()
 ```
 
 [bytearray-inline-even.yay](https://github.com/kriskowal/yay/blob/main/test/yay/bytearray-inline-even.yay)
@@ -811,7 +875,7 @@ Hexadecimal must be lowercase.
 
 [bytearray-inline-even.scm](https://github.com/kriskowal/yay/blob/main/test/scm/bytearray-inline-even.scm)
 ```scheme
-(bytevector 176 181 192 255 238 250 202 222)
+#vu8(176 181 192 255 238 250 202 222)
 ```
 
 [bytearray-inline-named.yay](https://github.com/kriskowal/yay/blob/main/test/yay/bytearray-inline-named.yay)
@@ -821,7 +885,7 @@ data: <b0b5c0ffeefacade>
 
 [bytearray-inline-named.scm](https://github.com/kriskowal/yay/blob/main/test/scm/bytearray-inline-named.scm)
 ```scheme
-(("data" . (bytevector 176 181 192 255 238 250 202 222)))
+(("data" . #vu8(176 181 192 255 238 250 202 222)))
 ```
 
 ## Whitespace Rules
@@ -840,6 +904,8 @@ YAY has strict whitespace rules that the parser enforces:
 ```bash
 cd scm
 guile --no-auto-compile run-tests.scm
+guile --no-auto-compile test-tagged.scm
+guile --no-auto-compile test-references.scm
 ```
 
 The test runner uses fixture files from `../test/`.

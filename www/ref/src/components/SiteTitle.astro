@@ -1,0 +1,9 @@
+---
+// The header of the YAY page: its rainbow YAY, linked home to /yay/, and the
+// reference's own title beside it.
+const home = import.meta.env.BASE_URL;
+---
+<span class="yay-site-title">
+  <a class="yay-home" href="/yay/" aria-label="YAY home"><span class="rainbow">YAY</span></a>
+  <a class="yay-ref" href={home}>3.0.0 reference</a>
+</span>

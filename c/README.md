@@ -69,6 +69,7 @@ After checking for errors, use the `type` field to inspect a value and the
 ```c
 yay_value_t *v = result.value;
 switch (v->type) {
+case YAY_UNDEFINED: printf("undefined\n"); break;
 case YAY_NULL:    printf("null\n"); break;
 case YAY_BOOL:    printf("bool: %s\n", v->data.boolean ? "true" : "false"); break;
 case YAY_INT:     printf("int: %s%s\n", v->data.bigint.negative ? "-" : "", v->data.bigint.digits); break;
@@ -77,6 +78,9 @@ case YAY_STRING:  printf("string: %s\n", v->data.string); break;
 case YAY_BYTES:   printf("bytes: %zu bytes\n", v->data.bytes.length); break;
 case YAY_ARRAY:   printf("array: %zu items\n", v->data.array.length); break;
 case YAY_OBJECT:  printf("object: %zu pairs\n", v->data.object.length); break;
+case YAY_TAGGED:  printf("tagged: (%s)\n", v->data.tagged.tag); break;
+case YAY_REFERENCE: printf("reference: <%s>\n", v->data.reference); break;
+case YAY_SYMBOL:  printf("symbol: (%s)\n", v->data.name); break;
 }
 ```
 
@@ -134,6 +138,48 @@ yay_value_t *lookup(yay_value_t *obj, const char *key) {
 }
 ```
 
+### Tagged Values
+
+A tagged value, `'X-1' (com.example/sku)` or a block below `key: (tag)`,
+has type `YAY_TAGGED`: its tag, a UTF-8 string, is `data.tagged.tag`, and its
+payload, any value, is `data.tagged.payload`. `yay_tagged(tag, payload)`
+makes one, copying the tag and taking the payload. Tagged values are equal
+when their tags and payloads are; a tagged value never equals its payload.
+YAY gives no tag a meaning.
+
+```c
+yay_result_t r = yay_parse("count: 10 (s)\n", 0, NULL);
+yay_value_t *count = r.value->data.object.pairs[0].value;
+/* count->type == YAY_TAGGED, tag "s", payload the integer 10 */
+```
+
+### References
+
+A reference, `<https://example.com/>`, a URI or IRI held as written, has
+type `YAY_REFERENCE`, its text, without the angle brackets, in
+`data.reference`. YAY never dereferences it. `yay_reference(uri)` makes one,
+copying the text, and returns `NULL` if the text is not a reference's (a
+lowercase scheme, a colon, URI or IRI characters and well-formed
+percent-encodings). References are equal when their texts are; a
+reference never equals a string.
+
+```c
+yay_result_t r = yay_parse("<ocapn://a.tcp> (Counter)\n", 0, NULL);
+/* r.value->type == YAY_TAGGED, its payload a YAY_REFERENCE */
+```
+
+### Symbols
+
+A symbol, `(method-name)`, has type `YAY_SYMBOL` and its UTF-8 name in
+`data.name`. `yay_symbol(name)` makes one and copies the name. Symbols are
+equal by name; a symbol never equals a string with the same text or a tagged
+value whose tag has the same text.
+
+```c
+yay_result_t r = yay_parse("(method-name)\n", 0, NULL);
+/* r.value->type == YAY_SYMBOL, name "method-name" */
+```
+
 ## Code Generation
 
 The [`yay` CLI](../CLI.md) can generate C expressions from YAY documents:
@@ -165,6 +211,7 @@ YAY_OBJECT(
 
 | YAY Type | C Type | Notes |
 |----------|--------|-------|
+| `undefined` | `YAY_UNDEFINED` | `yay_value_t` from `yay_undefined()` |
 | `null` | `YAY_NULL` | `yay_value_t` with type `YAY_NULL` |
 | big integer | `yay_bigint_t` | String-based arbitrary precision |
 | float64 | `double` | Including `INFINITY`, `-INFINITY`, `NAN` |
@@ -173,6 +220,12 @@ YAY_OBJECT(
 | array | `yay_value_t **` | Array of value pointers |
 | object | `yay_pair_t *` | Array of key-value pairs |
 | bytes | `uint8_t *` | With length field |
+| tagged | `YAY_TAGGED` | `data.tagged.tag` and `data.tagged.payload` |
+| reference | `YAY_REFERENCE` | `data.reference`, from `yay_reference(uri)` |
+| symbol | `YAY_SYMBOL` | `data.name`, from `yay_symbol(name)` |
+
+String, object-key, tag, and symbol constructors refuse invalid UTF-8,
+including UTF-8 encodings of surrogate code points.
 
 # YAY Format
 
@@ -432,12 +485,12 @@ Content on the same line as the backtick starts the string without a leading new
 [string-block-root-same-line.yay](https://github.com/kriskowal/yay/blob/main/test/yay/string-block-root-same-line.yay)
 ```yay
 ` I think you ought to know I'm feeling very depressed.
-  This will all end in tears.
+  Life? Don't talk to me about life.
 ```
 
 [string-block-root-same-line.c](https://github.com/kriskowal/yay/blob/main/test/c/string-block-root-same-line.c)
 ```c
-yay_string("I think you ought to know I'm feeling very depressed.\nThis will all end in tears.\n")
+yay_string("I think you ought to know I'm feeling very depressed.\nLife? Don't talk to me about life.\n")
 ```
 
 Backtick alone on its line produces a leading newline because content starts on the following line.
@@ -605,12 +658,12 @@ A double-quoted string.
 
 [string-inline-doublequote-basic.yay](https://github.com/kriskowal/yay/blob/main/test/yay/string-inline-doublequote-basic.yay)
 ```yay
-"This will all end in tears."
+"Life? Don't talk to me about life."
 ```
 
 [string-inline-doublequote-basic.c](https://github.com/kriskowal/yay/blob/main/test/c/string-inline-doublequote-basic.c)
 ```c
-yay_string("This will all end in tears.")
+yay_string("Life? Don't talk to me about life.")
 ```
 
 A single-quoted string (literal, no escapes).
@@ -953,8 +1006,8 @@ Hex and comments on the same lines for inline documentation of byte sequences.
 
 [bytearray-block-hex-and-comment.yay](https://github.com/kriskowal/yay/blob/main/test/yay/bytearray-block-hex-and-comment.yay)
 ```yay
-> b0b5 # first chunk
-  c0ff # second chunk
+> b0b5  # first chunk
+  c0ff  # second chunk
 ```
 
 [bytearray-block-hex-and-comment.c](https://github.com/kriskowal/yay/blob/main/test/c/bytearray-block-hex-and-comment.c)
@@ -1080,6 +1133,8 @@ make test
 The test runner uses fixture files from `../test/`.
 Files with `.yay` extension contain YAY input.
 Files with `.c` extension contain expected C output.
+The same runner then runs the tagged value and reference suites, which
+`make test-tagged` and `make test-references` run alone.
 
 ## References
 

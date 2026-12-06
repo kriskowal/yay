@@ -1,1 +1,1 @@
-#(42 "hello" (bytevector 176 181))
+#(42 "hello" #vu8(176 181))

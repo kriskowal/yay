@@ -6,7 +6,7 @@ LDFLAGS = -lm
 
 # Source files
 SRCS = yay.c
-TEST_SRCS = test_yay.c
+TEST_SRCS = test_yay.c test_tagged.c test_references.c test_symbols.c
 
 # Object files
 OBJS = $(SRCS:.c=.o)
@@ -38,6 +38,9 @@ $(TEST): $(TEST_OBJS) $(LIB) fixtures_gen.h
 %.o: %.c yay.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
+# The suites the test runner calls
+test_yay.o test_tagged.o test_references.o test_symbols.o: test_suites.h
+
 # Test runner depends on generated fixtures
 test_yay.o: test_yay.c yay.h fixtures_gen.h
 	$(CC) $(CFLAGS) -c $< -o $@
@@ -46,7 +49,7 @@ test_yay.o: test_yay.c yay.h fixtures_gen.h
 test: $(TEST)
 	./$(TEST)
 
-# Run a specific test
+# Run a specific test or suite (test-tagged, test-references)
 test-%: $(TEST)
 	./$(TEST) -t $*
 
@@ -65,7 +68,7 @@ help:
 	@echo "Targets:"
 	@echo "  all        Build library and test runner (default)"
 	@echo "  test       Run all tests"
-	@echo "  test-NAME  Run a specific test (e.g., test-null_literal)"
+	@echo "  test-NAME  Run a specific test or suite (e.g., test-null_literal, test-tagged)"
 	@echo "  fixtures   Regenerate fixtures from Go test files"
 	@echo "  clean      Remove build artifacts"
 	@echo "  distclean  Remove all generated files"

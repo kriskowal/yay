@@ -1,0 +1,2 @@
+({ "type": symbol("list"),
+})

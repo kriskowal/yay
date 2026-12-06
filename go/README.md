@@ -51,10 +51,59 @@ Parses YAY-encoded data and returns the result.
 
 Parses YAY-encoded data with a filename for error messages.
 
+### `Marshal(value any) ([]byte, error)`
+
+Writes a YAY value. It refuses invalid UTF-8 in every string, object key,
+tag, reference, and symbol name with `Illegal surrogate`.
+
+### `Undefined{}`
+
+The zero-size, comparable value for YAY `undefined`, distinct from `nil`.
+
+### `Tagged{Tag string; Payload any}`
+
+A tagged value, `'X-1' (com.example/sku)` or a block below `key: (tag)`:
+a struct with the tag, a string, and the payload, any value.
+Tagged values are equal when their tags and payloads are
+(`reflect.DeepEqual`, as for any parsed value); a tagged value never equals
+its payload. YAY gives no tag a meaning.
+
+```go
+v, _ := yay.Unmarshal([]byte("count: 10 (s)\n"))
+// map[count:{s 10}]
+```
+
+### `Reference`
+
+A reference, `<https://example.com/>`: a URI or IRI, held as written, as a
+type of its own. YAY never dereferences it. References are equal when
+their texts are (`==`, or `reflect.DeepEqual` within a parsed value); a
+reference never equals a string. `NewReference(uri)` makes one, and returns
+an error if `uri` is not a reference's text (a lowercase scheme, a colon,
+URI or IRI characters and well-formed percent-encodings); `MustReference`
+panics instead. `URI()` and `String()` return the text.
+
+```go
+v, _ := yay.Unmarshal([]byte("<ocapn://a.tcp> (Counter)\n"))
+// {Counter ocapn://a.tcp}, a Tagged over a Reference
+```
+
+### `Symbol{Name string}`
+
+A symbol, `(method-name)`: a name held in a comparable struct and distinct
+from a string or a tag. Symbols with the same name compare equal with `==`
+and `reflect.DeepEqual`; YAY gives no symbol name a special meaning.
+
+```go
+v, _ := yay.Unmarshal([]byte("(method-name)\n"))
+// {method-name}, a Symbol
+```
+
 ## Type Mapping
 
 | YAY Type | Go Type | Notes |
 |----------|---------|-------|
+| `undefined` | `yay.Undefined{}` | Zero-size comparable struct; distinct from `nil` |
 | `null` | `nil` | |
 | big integer | `*big.Int` | Arbitrary precision |
 | float64 | `float64` | Including `math.Inf(1)`, `math.Inf(-1)`, `math.NaN()` |
@@ -63,6 +112,9 @@ Parses YAY-encoded data with a filename for error messages.
 | array | `[]any` | |
 | object | `map[string]any` | |
 | bytes | `[]byte` | |
+| tagged | `yay.Tagged` | `Tagged{Tag: tag, Payload: payload}` |
+| reference | `yay.Reference` | `MustReference("https://example.com/")` |
+| symbol | `yay.Symbol` | `Symbol{Name: "method-name"}` |
 
 # YAY Format
 
@@ -322,12 +374,12 @@ Content on the same line as the backtick starts the string without a leading new
 [string-block-root-same-line.yay](https://github.com/kriskowal/yay/blob/main/test/yay/string-block-root-same-line.yay)
 ```yay
 ` I think you ought to know I'm feeling very depressed.
-  This will all end in tears.
+  Life? Don't talk to me about life.
 ```
 
 [string-block-root-same-line.go](https://github.com/kriskowal/yay/blob/main/test/go/string-block-root-same-line.go)
 ```go
-"I think you ought to know I'm feeling very depressed.\nThis will all end in tears.\n"
+"I think you ought to know I'm feeling very depressed.\nLife? Don't talk to me about life.\n"
 ```
 
 Backtick alone on its line produces a leading newline because content starts on the following line.
@@ -495,12 +547,12 @@ A double-quoted string.
 
 [string-inline-doublequote-basic.yay](https://github.com/kriskowal/yay/blob/main/test/yay/string-inline-doublequote-basic.yay)
 ```yay
-"This will all end in tears."
+"Life? Don't talk to me about life."
 ```
 
 [string-inline-doublequote-basic.go](https://github.com/kriskowal/yay/blob/main/test/go/string-inline-doublequote-basic.go)
 ```go
-"This will all end in tears."
+"Life? Don't talk to me about life."
 ```
 
 A single-quoted string (literal, no escapes).
@@ -828,8 +880,8 @@ Hex and comments on the same lines for inline documentation of byte sequences.
 
 [bytearray-block-hex-and-comment.yay](https://github.com/kriskowal/yay/blob/main/test/yay/bytearray-block-hex-and-comment.yay)
 ```yay
-> b0b5 # first chunk
-  c0ff # second chunk
+> b0b5  # first chunk
+  c0ff  # second chunk
 ```
 
 [bytearray-block-hex-and-comment.go](https://github.com/kriskowal/yay/blob/main/test/go/bytearray-block-hex-and-comment.go)
@@ -948,6 +1000,8 @@ go test -v
 The test runner uses fixture files from `../test/`.
 Files with `.yay` extension contain YAY input.
 Files with `.go` extension contain expected Go output.
+The tagged-value cases are in the shared corpus, named `tagged-*`, and
+`tagged_test.go` checks that YAY refuses the ones in `../test/meh/`.
 
 ## References
 

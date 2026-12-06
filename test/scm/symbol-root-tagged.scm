@@ -1,0 +1,1 @@
+(make-tagged "tag" 'symbol)

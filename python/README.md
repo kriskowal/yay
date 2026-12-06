@@ -52,10 +52,59 @@ Serializes a Python value to a YAY string.
 
 Serializes a Python value to a file in YAY format.
 
+### `Tagged(tag, payload)`
+
+A tagged value, `'X-1' (com.example/sku)` or a block below `key: (tag)`:
+a frozen dataclass with the tag, a string, and the payload, any value.
+Tagged values are equal when their tags and payloads are; a tagged value
+never equals its payload. YAY gives no tag a meaning. `dumps` writes a tag
+after its value with one space, innermost first, and before its payload on
+the line above exactly when the payload is written as a block.
+
+```python
+yay.loads("count: 10 (s)\n")
+# {'count': Tagged(tag='s', payload=10)}
+```
+
+### `Reference(uri)`
+
+A reference, `<https://example.com/>`: a frozen dataclass holding a URI or
+IRI as written. After `<`, a scheme and a colon make a reference, read to
+the next `>`; anything else is bytes. References are equal when their texts
+are, and a reference never equals a string. A tag follows a reference as it
+follows any inline value, so `<ocapn://a.tcp> (Counter)` is a `Tagged` over
+a `Reference`. `dumps` writes a reference as held, and refuses one whose
+text YAY could not read back (no scheme, an uppercase scheme, a space, `>`
+or a bad percent-encoding) with `ValueError`.
+
+```python
+yay.loads("home: <https://kriskowal.com/>\n")
+# {'home': Reference(uri='https://kriskowal.com/')}
+```
+
+### `Symbol(name)`
+
+A symbol, `(list)`: a frozen dataclass holding its string name. Symbols are
+equal and hash alike when their names are equal; a symbol never equals its
+name or a tagged value. A symbol followed by tags remains distinct from a tag
+before a block: `(value) (tag)` is a tagged symbol, while `(tag)` above a block
+tags that block. `dumps` writes a symbol in parentheses with tag-style escapes.
+
+```python
+yay.loads("type: (list)\n")
+# {'type': Symbol(name='list')}
+```
+
+### `UNDEFINED`
+
+`UNDEFINED` is the singleton instance of `Undefined`, distinct from `None`.
+An object member whose value is `UNDEFINED` remains present.
+
 ## Type Mapping
 
 | YAY Type | Python Type | Notes |
 |----------|-------------|-------|
+| `undefined` | `UNDEFINED` | Singleton of class `Undefined` |
 | `null` | `None` | |
 | big integer | `int` | Arbitrary precision |
 | float64 | `float` | Including `float('inf')`, `float('-inf')`, `float('nan')` |
@@ -64,6 +113,9 @@ Serializes a Python value to a file in YAY format.
 | array | `list` | |
 | object | `dict` | |
 | bytes | `bytes` | |
+| tagged | `Tagged` | `Tagged(tag, payload)`, a frozen dataclass |
+| reference | `Reference` | `Reference(uri)`, a frozen dataclass |
+| symbol | `Symbol` | `Symbol(name)`, a frozen dataclass |
 
 # YAY Format
 
@@ -325,12 +377,12 @@ Content on the same line as the backtick starts the string without a leading new
 [string-block-root-same-line.yay](https://github.com/kriskowal/yay/blob/main/test/yay/string-block-root-same-line.yay)
 ```yay
 ` I think you ought to know I'm feeling very depressed.
-  This will all end in tears.
+  Life? Don't talk to me about life.
 ```
 
 [string-block-root-same-line.py](https://github.com/kriskowal/yay/blob/main/test/py/string-block-root-same-line.py)
 ```python
-"I think you ought to know I'm feeling very depressed.\nThis will all end in tears.\n"
+"I think you ought to know I'm feeling very depressed.\nLife? Don't talk to me about life.\n"
 ```
 
 Backtick alone on its line produces a leading newline because content starts on the following line.
@@ -480,12 +532,12 @@ A double-quoted string.
 
 [string-inline-doublequote-basic.yay](https://github.com/kriskowal/yay/blob/main/test/yay/string-inline-doublequote-basic.yay)
 ```yay
-"This will all end in tears."
+"Life? Don't talk to me about life."
 ```
 
 [string-inline-doublequote-basic.py](https://github.com/kriskowal/yay/blob/main/test/py/string-inline-doublequote-basic.py)
 ```python
-"This will all end in tears."
+"Life? Don't talk to me about life."
 ```
 
 A single-quoted string (literal, no escapes).
@@ -771,8 +823,8 @@ bytes.fromhex("b0b5c0ff")
 
 [bytearray-block-hex-and-comment.yay](https://github.com/kriskowal/yay/blob/main/test/yay/bytearray-block-hex-and-comment.yay)
 ```yay
-> b0b5 # first chunk
-  c0ff # second chunk
+> b0b5  # first chunk
+  c0ff  # second chunk
 ```
 
 [bytearray-block-hex-and-comment.py](https://github.com/kriskowal/yay/blob/main/test/py/bytearray-block-hex-and-comment.py)
@@ -877,6 +929,11 @@ python -m pytest test_yay.py
 The test runner uses fixture files from `../test/`.
 Files with `.yay` extension contain YAY input.
 Files with `.py` extension contain expected Python output.
+The tagged-value cases are in the shared corpus, named `tagged-*`, and
+`test_tagged.py` checks that YAY refuses the ones in `../test/meh/`.
+The reference cases are in the shared corpus, named `reference-*`, and
+`test_references.py` checks that YAY refuses the ones in `../test/meh/`.
+`test_yay.py` runs both suites after the corpus; either also runs alone.
 
 ## References
 

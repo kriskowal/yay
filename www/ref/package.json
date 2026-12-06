@@ -1,0 +1,17 @@
+{
+  "name": "yay-reference",
+  "private": true,
+  "type": "module",
+  "description": "The YAY 3.0.0 reference, an Astro Starlight site served at kriskowal.com/yay/3.0.0/ref/",
+  "scripts": {
+    "build": "ASTRO_TELEMETRY_DISABLED=1 astro build",
+    "dev": "ASTRO_TELEMETRY_DISABLED=1 astro dev"
+  },
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "0.43.1",
+    "astro": "7.4.13"
+  }
+}

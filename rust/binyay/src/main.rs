@@ -18,8 +18,8 @@
 //!   -V, --version          Print version
 
 use libyay::{
-    encode, format_yay, parse, parse_json, parse_shon_bracket, parse_shon_file_bytes,
-    parse_shon_file_string, parse_shon_hex, parse_with_filename, parse_yson, Format, Value,
+    encode, format_yay, parse, parse_json, parse_shon, parse_with_filename, parse_yson, scan_shon,
+    Format, Value,
 };
 use std::fs;
 use std::io::{self, Read, Write};
@@ -68,7 +68,9 @@ fn main() {
     let mut check_only = false;
     let mut round_trip = false;
     let mut input_path: Option<&str> = None;
-    let mut shon_value: Option<Value> = None;
+    let mut shon_start: Option<usize> = None;
+    let mut shon_stdin_reads = 0;
+    let mut stdin_named = false;
 
     let mut i = 1;
     while i < args.len() {
@@ -122,10 +124,12 @@ fn main() {
             "-" => {
                 // Explicit stdin
                 // input_path stays None, which means stdin
+                stdin_named = true;
             }
-            // SHON triggers
-            "[" | "[]" | "[--]" => {
-                if shon_value.is_some() {
+            // SHON triggers. The expression is scanned now and read after the
+            // whole command line is known, so that stdin is never read twice.
+            "[" | "[]" | "[--]" | "-x" | "-b" | "-s" | "-S" | "-u" => {
+                if shon_start.is_some() {
                     eprintln!("Error: Multiple SHON expressions not supported");
                     process::exit(1);
                 }
@@ -133,74 +137,12 @@ fn main() {
                     eprintln!("Error: Cannot combine input file with SHON expression");
                     process::exit(1);
                 }
-                match parse_shon_bracket(&args[i..]) {
-                    Ok((value, consumed)) => {
-                        shon_value = Some(value);
+                match scan_shon(&args[i..]) {
+                    Ok((consumed, reads)) => {
+                        shon_start = Some(i);
+                        shon_stdin_reads = reads;
                         i += consumed;
                         // After consuming SHON, continue parsing remaining args as CLI flags
-                        continue;
-                    }
-                    Err(e) => {
-                        eprintln!("Error: {}", e);
-                        process::exit(1);
-                    }
-                }
-            }
-            "-x" => {
-                if shon_value.is_some() {
-                    eprintln!("Error: Multiple SHON expressions not supported");
-                    process::exit(1);
-                }
-                if input_path.is_some() {
-                    eprintln!("Error: Cannot combine input file with SHON expression");
-                    process::exit(1);
-                }
-                match parse_shon_hex(&args[i..]) {
-                    Ok((value, consumed)) => {
-                        shon_value = Some(value);
-                        i += consumed;
-                        continue;
-                    }
-                    Err(e) => {
-                        eprintln!("Error: {}", e);
-                        process::exit(1);
-                    }
-                }
-            }
-            "-b" => {
-                if shon_value.is_some() {
-                    eprintln!("Error: Multiple SHON expressions not supported");
-                    process::exit(1);
-                }
-                if input_path.is_some() {
-                    eprintln!("Error: Cannot combine input file with SHON expression");
-                    process::exit(1);
-                }
-                match parse_shon_file_bytes(&args[i..]) {
-                    Ok((value, consumed)) => {
-                        shon_value = Some(value);
-                        i += consumed;
-                        continue;
-                    }
-                    Err(e) => {
-                        eprintln!("Error: {}", e);
-                        process::exit(1);
-                    }
-                }
-            }
-            "-s" => {
-                if shon_value.is_some() {
-                    eprintln!("Error: Multiple SHON expressions not supported");
-                    process::exit(1);
-                }
-                if input_path.is_some() {
-                    eprintln!("Error: Cannot combine input file with SHON expression");
-                    process::exit(1);
-                }
-                match parse_shon_file_string(&args[i..]) {
-                    Ok((value, consumed)) => {
-                        shon_value = Some(value);
-                        i += consumed;
                         continue;
                     }
                     Err(e) => {
@@ -214,7 +156,7 @@ fn main() {
                 process::exit(1);
             }
             _ => {
-                if shon_value.is_some() {
+                if shon_start.is_some() {
                     eprintln!("Error: Cannot combine input file with SHON expression");
                     process::exit(1);
                 }
@@ -228,8 +170,24 @@ fn main() {
         i += 1;
     }
 
+    // Stdin can be read only once: by one `-s -` or `-b -`, or as the input.
+    // A SHON expression is the whole input, so stdin is the input only when
+    // `-` is named explicitly beside it.
+    if shon_stdin_reads > 1 {
+        eprintln!(
+            "Error: stdin can be read only once, but '-' is named {} times after -s or -b",
+            shon_stdin_reads
+        );
+        eprintln!("Hint: a file named '-' is ./-");
+        process::exit(1);
+    }
+    if shon_stdin_reads > 0 && stdin_named {
+        eprintln!("Error: stdin can be read only once, but both -s/-b - and the input - read it");
+        process::exit(1);
+    }
+
     // Cannot have both SHON and input format (SHON is its own input)
-    if shon_value.is_some() && from_format.is_some() {
+    if shon_start.is_some() && from_format.is_some() {
         eprintln!("Error: Cannot use -f/--from with SHON input");
         process::exit(1);
     }
@@ -268,7 +226,14 @@ fn main() {
     let output_format = parse_format(output_format_str);
 
     // SHON mode: we already have a Value, skip file reading and parsing
-    if let Some(value) = shon_value {
+    if let Some(start) = shon_start {
+        let value = match parse_shon(&args[start..]) {
+            Ok((value, _)) => value,
+            Err(e) => {
+                eprintln!("Error: {}", e);
+                process::exit(1);
+            }
+        };
         if check_only {
             // SHON is always valid if it parsed
             println!("ok");
@@ -1033,7 +998,7 @@ fn write_markdown(
     };
     match target {
         Some(path) => {
-            if let Err(e) = fs::write(&path, output) {
+            if let Err(e) = write_file(Path::new(&path), output.as_bytes()) {
                 eprintln!("Error writing {}: {}", path, e);
                 return 1;
             }
@@ -1045,6 +1010,51 @@ fn write_markdown(
     0
 }
 
+/// Write a whole file so that it is either the old file or the new one, never
+/// a mix: write a temporary file beside it, then rename it over the target.
+/// This makes `-w` safe for rewriting a file in place, as `gofmt -w` does.
+/// A symbolic link is followed, so the file it names is replaced and the link
+/// stays, and an existing file keeps its permissions.
+fn write_file(path: &Path, contents: &[u8]) -> io::Result<()> {
+    let target = match fs::canonicalize(path) {
+        Ok(real) => real,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => path.to_path_buf(),
+        Err(e) => return Err(e),
+    };
+    // A device or a pipe (`-o /dev/stdout`) cannot be replaced: write to it.
+    if let Ok(meta) = fs::metadata(&target) {
+        if !meta.is_file() {
+            return fs::write(&target, contents);
+        }
+    }
+    let dir = match target.parent() {
+        Some(d) if !d.as_os_str().is_empty() => d.to_path_buf(),
+        _ => Path::new(".").to_path_buf(),
+    };
+    let name = target
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_default();
+    let temp = dir.join(format!(".{}.yay-{}.tmp", name, process::id()));
+    let result = (|| {
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temp)?;
+        file.write_all(contents)?;
+        if let Ok(meta) = fs::metadata(&target) {
+            file.set_permissions(meta.permissions())?;
+        }
+        file.sync_all()?;
+        drop(file);
+        fs::rename(&temp, &target)
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(&temp);
+    }
+    result
+}
+
 fn write_text_output(
     output: &str,
     output_file: Option<&str>,
@@ -1053,7 +1063,7 @@ fn write_text_output(
     format: Format,
 ) {
     if let Some(path) = output_file {
-        if let Err(e) = fs::write(path, output) {
+        if let Err(e) = write_file(Path::new(path), output.as_bytes()) {
             eprintln!("Error writing {}: {}", path, e);
             process::exit(1);
         }
@@ -1061,7 +1071,7 @@ fn write_text_output(
         if let Some(input_path) = input_file {
             let ext = format_extension(format);
             let output_path = Path::new(input_path).with_extension(ext);
-            if let Err(e) = fs::write(&output_path, output) {
+            if let Err(e) = write_file(&output_path, output.as_bytes()) {
                 eprintln!("Error writing {}: {}", output_path.display(), e);
                 process::exit(1);
             }
@@ -1086,7 +1096,7 @@ fn write_binary_output(
     format: Format,
 ) {
     if let Some(path) = output_file {
-        if let Err(e) = fs::write(path, output) {
+        if let Err(e) = write_file(Path::new(path), output) {
             eprintln!("Error writing {}: {}", path, e);
             process::exit(1);
         }
@@ -1094,7 +1104,7 @@ fn write_binary_output(
         if let Some(input_path) = input_file {
             let ext = format_extension(format);
             let output_path = Path::new(input_path).with_extension(ext);
-            if let Err(e) = fs::write(&output_path, output) {
+            if let Err(e) = write_file(&output_path, output) {
                 eprintln!("Error writing {}: {}", output_path.display(), e);
                 process::exit(1);
             }
@@ -1300,6 +1310,7 @@ EXAMPLES:
     yay -t yson -x cafe
     yay -b image.png -o image.yay
     yay -s message.txt
+    echo hi | yay [ --content -s - ] -t md   # -s - and -b - read stdin
 "
     );
 }

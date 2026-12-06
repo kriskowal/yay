@@ -38,19 +38,24 @@ yay [OPTIONS] [FILE|DIR]
 ```
 
 When no file is specified, reads from stdin.
-When a directory is specified, processes all `.yay` files recursively.
+When a directory is specified, processes each `.yay` file directly in it,
+not in its subdirectories, and exits 1 if any of them failed.
+Only one file or directory may be named.
 
 ## Options
 
 | Option | Description |
 |--------|-------------|
-| `-f, --from FORMAT` | Input format (default: `meh`); supported: `meh`, `yay`, `json`, `yson`, `md`, `yd` |
-| `-t, --to FORMAT` | Output format (default: `yay`); supported: `yay`, `json`, `yson`, `js`, `go`, `python`, `rust`, `c`, `java`, `scheme`, `md`, `yd` |
+| `-f, --from FORMAT` | Input format (default: `meh`, or `yay` with `--check`); supported: `meh`, `yay`, `json`, `yson`, `yaml`, `toml`, `cbor`, `md`, `yd` |
+| `-t, --to FORMAT` | Output format (default: `yay`); supported: `yay`, `json`, `yson`, `js`, `go`, `python`, `rust`, `c`, `java`, `scheme`, `yaml`, `toml`, `cbor`, `diag`, `md`, `yd` |
 | `-w, --write` | Write output to file with inferred extension |
 | `-o, --output FILE` | Write output to specified file (not valid with directory input) |
 | `--check` | Without `-t`: validate without producing output (exit 0 if valid, 1 if invalid). With `-t`: also require that writing the input as `-t` leaves it unchanged. See [Validation Mode](#validation-mode) |
 | `-h, --help` | Print help |
 | `-V, --version` | Print version |
+
+Format names have aliases: `javascript` for `js`, `py` for `python`, `rs`
+for `rust`, `scm` for `scheme` and `yml` for `yaml`. `-t meh` writes YAY.
 
 ### Input Formats
 
@@ -58,7 +63,8 @@ When a directory is specified, processes all `.yay` files recursively.
   This is lenient and reformats the input as YAY.
 - **`yay`**: Enforces strict YAY syntax.
   Use this to validate that files are strict YAY.
-- **`json`**: Standard JSON input.
+- **`json`**: Standard JSON input. Every JSON object reads as an object,
+  `{"#tag": …, "payload": …}` included: only YSON reads that as a tagged value.
 - **`yson`**: JSON extended with YAY features (big integers, byte arrays).
 - **`md`** (Mehdown): Markdown with YAY front matter, read as an object (see
   [Markdown](#markdown)). The front matter is read leniently, as MEH.
@@ -93,15 +99,42 @@ The following YAY features cannot be represented in JSON and will cause an error
 
 Use YSON format (`-t yson`) instead if your data contains these types.
 
+A tagged value becomes the object YSON writes for it,
+`{"#tag": tag, "payload": value}`. JSON has no tags, so `-f json` reads that
+object back as a plain object with the keys `#tag` and `payload`, and a tag
+does not survive a round trip through JSON. The lossless round trip is YSON:
+`-f yson` reads the same object as the tagged value, and `-t yson` escapes a
+plain key that begins with `#` (`"!#tag"`), so a plain object never reads
+back as a tag.
+
+A reference becomes the string YSON writes for it, `"$"` and the URI
+(`"$https://example.com/"`). `-f json` reads that back as a string; `-f
+yson` reads it as the reference, and refuses a `"$"` without a scheme.
+YAML, TOML and CBOR refuse a reference, as they refuse a tagged value.
+
 ```bash
 yay -t json strings.yay
+```
+
+```bash
+echo '"ff8800" (rgb)' | yay -t json | yay -f json -t yay
+# Output:
+# {"#tag": "rgb", payload: "ff8800"}
+```
+
+```bash
+echo '"ff8800" (rgb)' | yay -t yson | yay -f yson -t yay
+# Output:
+# "ff8800" (rgb)
 ```
 
 ### YSON
 
 YSON is JSON extended with YAY features (big integers, byte arrays, special
 float values).
-YSON is itself a subset of the [Endo SmallCaps](https://endojs.org) encoding.
+YSON is [Endo's smallcaps](https://endojs.org) encoding. Bytes are written
+`"*<hex>"`, the form [endojs/endo#2871](https://github.com/endojs/endo/pull/2871)
+gives byteArrays, which `@endo/marshal` 1.10.0 does not yet decode.
 
 ```bash
 yay -t yson input.yay
@@ -199,7 +232,7 @@ Front matter opens with a `---` line at the very start of the document and ends
 at the next line that is exactly `---`.
 Its content is YAY, and must be an object.
 After the closing `---` line comes one blank line, then the body, which runs
-to the end of the document.
+to the end of the document and ends with a newline.
 A document without front matter is all body.
 
 Mehdown and Yaydown differ in how strictly they read:
@@ -212,13 +245,19 @@ Mehdown and Yaydown differ in how strictly they read:
   closing `---` when there is no body.
   `yay -f yd --check` refuses a document with no blank line there, with more
   than one, with spaces on it, or with a blank line and no body after it.
+- A body ends with a newline. `-f yd` refuses a non-empty body that does not
+  (`the content does not end with a newline; end the file with a newline, or
+  put "content" in the front matter as a string`), and so does
+  `yay -f yd --check`. `-f md` reads such a body and adds the missing newline
+  to `content`.
 
 The two read every document that Yaydown accepts as the same object.
 
 Reading a document:
 
 - Each front matter property becomes a property of the object.
-- A non-empty body becomes `content`.
+- A non-empty body becomes `content`, which ends with a newline (Mehdown adds
+  one if the file lacks it; Yaydown refuses the document).
   A document whose front matter has `content`, of any type, and that also has
   a non-empty body, is refused.
 - An empty body adds nothing, so a document with front matter only is just its
@@ -230,14 +269,31 @@ Writing an object (`-t md` or `-t yd`):
 - `-t md` and `-t yd` write the same document. Its front matter is YAY in the
   formatter's form, so the document is both valid Mehdown and valid Yaydown.
 - Only an object can be written; an array or a scalar is refused.
-- When `content` is a string that is not empty, the front matter is every other
-  property and the body is `content`, written exactly, with no newline added,
-  after the closing `---` and one blank line.
-- Otherwise, when `content` is absent, empty, or not a string, the front matter
-  is the whole object and the body is empty.
-  So `{content: ""}` writes `content: ""` in the front matter, and an object
-  without `content` writes front matter only, with nothing after the closing
-  `---`.
+- When `content` is a string that ends with a newline, the front matter is
+  every other property and the body is `content`, written exactly, after the
+  closing `---` and one blank line.
+- Otherwise, when `content` is absent, empty, not a string, or a string
+  without a final newline, the front matter is the whole object and the body
+  is empty.
+  So `{content: ""}` writes `content: ""` in the front matter, `{content: "hi"}`
+  writes `content: "hi"` there, quoted, with or without other properties, and
+  an object without `content` writes front matter only, with nothing after the
+  closing `---`.
+
+```bash
+yay [ --content hi ] -t md
+# Output:
+# ---
+# content: "hi"
+# ---
+```
+
+```bash
+yay [ --content $'hi\n' ] -t md
+# Output:
+# hi
+```
+
 - A `content` whose first line is blank cannot follow front matter as a body,
   since the blank line there is the separator; when the object has other
   properties, it stays in the front matter as a string instead.
@@ -257,14 +313,16 @@ document its object writes.
 `-f md -t md` normalizes a document to that form, with one blank line after
 the front matter however many it read, except that it keeps the front matter's
 key order and comments.
-A front matter `content` that is a non-empty string, with an empty body, reads
-the same as a body, and normalizing moves it into the body when a body can
-carry it (reformatting the front matter from its value).
+A front matter `content` that is a string a body can carry (one that ends with
+a newline), with an empty body, reads the same as a body, and normalizing moves
+it into the body (reformatting the front matter from its value).
+A front matter `content` without a final newline stays in the front matter.
 
 ## Validation Mode
 
-`--check` produces no output, and what it checks depends on whether `-t` is
-given.
+`--check` writes no converted output. For each file that passes it prints
+`<file>: ok` on stdout (nothing for stdin), and for each that fails it prints
+the error on stderr. What it checks depends on whether `-t` is given.
 
 Without `-t`, `--check` checks that the input is valid. It reads strict YAY by
 default; use `--from meh` for lenient MEH, or any other input format.
@@ -300,6 +358,37 @@ yay --check -f yd -t yd README.md      # Yaydown: front matter strict, document 
 This is a formatting check, like `gofmt -l`, not canonicalization: two
 documents with the same value can both pass and still differ, in key order,
 quoting or comments.
+
+## Formatting in Place
+
+`-w` writes the output beside the input, with the output format's extension:
+`.yay` for `yay` and `meh`, `.py` for `python`, `.rs` for `rust`, `.scm` for
+`scheme`, `.md` for both `md` and `yd`, and the format's name for the rest.
+For a `.yay` file and the default `-t yay`, that is the input file itself, so
+`yay -w` rewrites a file in place, as `gofmt -w` does:
+
+```bash
+yay -w config.yay              # Read lenient MEH, write canonical YAY back
+yay -f yay -w config.yay       # The same, but only if it is already strict YAY
+yay -w configs/                # Every .yay file in configs/
+```
+
+The rewrite is atomic. binyay writes the new text to a temporary file in the
+same directory and renames it over the old one, so a reader sees the old file
+or the new one, never a mix. A file that fails to parse is left untouched, and
+the command exits 1. The new file keeps the old one's permissions, and a
+symbolic link is followed: the file it names is replaced and the link stays.
+`-w` needs a file or a directory; it refuses stdin.
+
+MEH reads almost anything, and what it cannot read as a value it reads as a
+string: `a: {` becomes `a: "{"`. To see what `-w` would change before it
+changes anything, check first. `--check -t yay` writes nothing and names the
+first line that differs in each file, on stderr, so with stdout discarded it
+lists the files that `-w` would rewrite, as `gofmt -l` does:
+
+```bash
+yay --check -f meh -t yay configs/ >/dev/null
+```
 
 ## Formatting Behavior
 
@@ -462,16 +551,16 @@ notes: `
 yay config.yay
 ```
 
-### Validate all YAY files in a project (lenient)
+### Strictly validate the YAY files in a directory
 
 ```bash
 yay --check .
 ```
 
-### Strictly validate all YAY files in a project
+### Leniently validate the YAY files in a directory
 
 ```bash
-yay --from yay --check .
+yay --from meh --check .
 ```
 
 ### Convert to YSON
@@ -505,6 +594,22 @@ echo '{"a": 1, "b": 2}' | yay -f json -t yay
 # Output:
 # {a: 1.0, b: 2.0}
 ```
+
+### Read a SHON value from stdin
+
+In a SHON expression (see [SHON.md](SHON.md)), `-s -` reads stdin as a
+string and `-b -` reads it as bytes, so a pipe can supply one value of a
+document built on the command line:
+
+```bash
+echo hi | yay [ --content -s - ] -t md
+# Output:
+# hi
+```
+
+Stdin can be read only once: `yay` refuses a command line that names `-`
+after `-s` or `-b` more than once, or that also names `-` as its input, before
+reading anything. A file named `-` is reached as `./-`.
 
 ### Generate Go code from YAY
 
@@ -554,5 +659,5 @@ echo '<cafe>' | yay -t yson
 ```bash
 echo '9007199254740992' | yay -t yson
 # Output:
-# "#9007199254740992"
+# "+9007199254740992"
 ```

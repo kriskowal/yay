@@ -1,1 +1,1 @@
-yay_string("This will all end in tears.")
+yay_string("Life? Don't talk to me about life.")

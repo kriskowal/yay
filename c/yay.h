@@ -28,7 +28,11 @@ typedef enum {
     YAY_STRING,     /* UTF-8 string */
     YAY_BYTES,      /* byte array */
     YAY_ARRAY,      /* array of values */
-    YAY_OBJECT      /* key-value object */
+    YAY_OBJECT,     /* key-value object */
+    YAY_TAGGED,     /* tagged value: a tag and a payload */
+    YAY_REFERENCE,  /* reference: a URI or IRI, held as written */
+    YAY_SYMBOL,     /* symbol: a name */
+    YAY_UNDEFINED   /* absence, distinct from null */
 } yay_type_t;
 
 /* Forward declaration */
@@ -54,6 +58,8 @@ struct yay_value {
         yay_bigint_t bigint;
         double number;
         char *string;
+        char *reference;    /* the URI or IRI, without its angle brackets */
+        char *name;         /* the name of a symbol */
         struct {
             uint8_t *data;
             size_t length;
@@ -68,6 +74,10 @@ struct yay_value {
             size_t length;
             size_t capacity;
         } object;
+        struct {
+            char *tag;
+            yay_value_t *payload;
+        } tagged;
     } data;
 };
 
@@ -130,6 +140,7 @@ void yay_result_free(yay_result_t *result);
  * ============================================================================ */
 
 yay_value_t *yay_null(void);
+yay_value_t *yay_undefined(void);
 yay_value_t *yay_bool(bool value);
 yay_value_t *yay_int_from_str(const char *digits, bool negative);
 yay_value_t *yay_int(int64_t value);
@@ -140,6 +151,19 @@ yay_value_t *yay_bytes(const uint8_t *data, size_t length);
 yay_value_t *yay_bytes_from_hex(const char *hex);
 yay_value_t *yay_array(void);
 yay_value_t *yay_object(void);
+/* A tagged value; takes ownership of the payload and copies the tag */
+yay_value_t *yay_tagged(const char *tag, yay_value_t *payload);
+
+/* A symbol; copies the name. Symbols are equal by name, and are distinct
+ * from strings and tagged values. */
+yay_value_t *yay_symbol(const char *name);
+
+/* A reference; copies the URI or IRI, which equals another reference's by
+ * its text and never equals a string. Returns NULL if the text is not a
+ * reference's: a lowercase scheme, a colon, URI or IRI characters and
+ * well-formed percent-encodings, with nothing after. */
+yay_value_t *yay_reference(const char *uri);
+yay_value_t *yay_reference_len(const char *uri, size_t len);
 
 /* Array operations - returns array for chaining */
 yay_value_t *yay_array_push(yay_value_t *array, yay_value_t *item);

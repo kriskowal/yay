@@ -1,1 +1,1 @@
-"I think you ought to know I'm feeling very depressed.\nThis will all end in tears.\n"
+"I think you ought to know I'm feeling very depressed.\nLife? Don't talk to me about life.\n"

@@ -22,6 +22,11 @@ diff formatted.yay reformatted.yay  # No differences
 The `test/meh/` fixtures with `.yay` extension test this.
 The expected `.yay` file is both the expected output and a valid input that
 should reproduce itself.
+A `test/meh/` case with a `.error` file in place of its `.yay` file is one
+that MEH refuses: `<name>.<variant>.meh` must fail with exactly the message
+in `<name>.error`.
+MEH is lenient about spacing, never about meaning: it refuses a duplicate key
+as YAY does.
 
 ### Formatted Form
 
@@ -62,6 +67,8 @@ What must be rejected:
 - Invalid Unicode escapes
 - BOM markers
 - Malformed structures
+- A key that its object already has, however either is quoted; the error
+  names the key and the first one's line and column
 
 ### Comment Preservation
 
@@ -366,7 +373,7 @@ A key insight: **all indentation and leader strings are exactly two characters**
 
 | String | Meaning |
 |--------|---------|
-| `"  "` | One level of indentation (two spaces) |
+| `"  "` | One level of indentation (two spaces) |
 | `"- "` | List item marker (dash + space) |
 | `` "` "`` | Block string with same-line content (backtick + space + text) |
 | `"> "` | Block byte array (angle + space + hex or comment) |
@@ -394,18 +401,22 @@ characters:
 
 ## Type Mapping
 
-YAY has eight value types. Map them to your language's idioms:
+YAY has twelve value types. Map them to your language's idioms:
 
 | YAY Type | Go | JavaScript | Python | Rust | C | Scheme |
 |----------|-----|------------|--------|------|---|--------|
-| null | `nil` | `null` | `None` | `None` | `YAY_NULL` | `'null` |
+| undefined | `yay.Undefined{}` | `undefined` | `UNDEFINED` | `Value::Undefined` | `YAY_UNDEFINED` | `*unspecified*` |
+| null | `nil` | `null` | `None` | `None` | `YAY_NULL` | `#nil` |
 | big integer | `*big.Int` | `BigInt` | `int` | `BigInt` | string digits | exact integer |
 | float64 | `float64` | `number` | `float` | `f64` | `double` | inexact number |
 | boolean | `bool` | `boolean` | `bool` | `bool` | `bool` | `#t` / `#f` |
 | string | `string` | `string` | `str` | `String` | `char*` | string |
 | array | `[]any` | `Array` | `list` | `Vec<Value>` | array struct | vector |
 | object | `map[string]any` | `object` | `dict` | `HashMap` | object struct | alist |
-| bytes | `[]byte` | `Uint8Array` | `bytes` | `Vec<u8>` | byte array | tagged list |
+| bytes | `[]byte` | `Uint8Array` | `bytes` | `Vec<u8>` | byte array | bytevector |
+| symbol | `yay.Symbol` | frozen symbol record | `Symbol` | `Value::Symbol` | `YAY_SYMBOL` | symbol |
+| tagged | `yay.Tagged` | frozen tagged record | `Tagged` | `Value::Tagged` | `YAY_TAGGED` | `tagged` record |
+| reference | `yay.Reference` | caller-decoded value | `Reference` | `Value::Reference` | `YAY_REFERENCE` | `reference` record |
 
 ### Numbers
 

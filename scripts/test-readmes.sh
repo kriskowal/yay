@@ -62,7 +62,7 @@ foreach_code_block() {
 }
 
 # Handler: verify code block matches fixture
-# shellcheck disable=SC2317
+# shellcheck disable=SC2317,SC2329 # invoked by name through foreach_code_block
 handle_verify() {
   local filename="$1"
   local content="$2"
@@ -95,7 +95,7 @@ find_lang_dirs() {
     local name
     name=$(basename "$dir")
     case "$name" in
-    test | scripts | npm | homebrew | .github | docs | vim | vscode | www) continue ;;
+    test | scripts | npm | homebrew | .github | docs | vim | vscode | www | tower-review) continue ;;
     esac
     if [[ -f "$dir/README.md" ]]; then
       echo "$name"

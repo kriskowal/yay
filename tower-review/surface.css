@@ -1,0 +1,6 @@
+/* The review plane over Starlight. Starlight isolates its main pane, and its
+   right sidebar (the page's contents), fixed and later in the document,
+   painted over the plane's popover in the right margin and took its clicks.
+   Lift the main pane, plane and all, above the sidebar but under the
+   navbar; position: relative with no offset moves no box. */
+.main-pane { position: relative; z-index: 1; }

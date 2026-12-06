@@ -180,6 +180,7 @@ transform_command() {
   # Replace file paths with temp dir FIRST (before yay replacement)
   # Order matters - replace more specific patterns first
   cmd="${cmd//\.\/configs\//$TEMP_DIR/configs/}"
+  cmd="${cmd// configs\// $TEMP_DIR/configs/}"
   cmd="${cmd//config.yay/$TEMP_DIR/config.yay}"
   cmd="${cmd//config.go/$TEMP_DIR/config.go}"
   cmd="${cmd//data.yay/$TEMP_DIR/data.yay}"

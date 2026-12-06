@@ -14,10 +14,29 @@ Like YAML and unlike JSON, YAY produces cleaner diffs because changes to a
 value do not cascade changes into the next or prior line.
 YAY has fewer surprising misfeatures than YAML.
 
-The root document may be any of the value types (null, big integer, float,
-boolean, string, array, object, or bytes).
+The root document may be any of the value types (undefined, null, boolean,
+big integer, float, string, bytes, array, object, tagged, reference, or
+symbol).
 The root may use the multi-line form for values that support it: string,
 object, array and byte array.
+
+YAY has data model parity with OCapN and Endo for data: every pass-invariant
+copy data value of OCapN's data model and of Endo's passable pass styles
+(undefined, null, booleans, integers of any size, IEEE 754 binary64 floats
+with −0, NaN and the infinities, strings of Unicode scalar values, symbols,
+byte arrays, lists, string-keyed records and tagged values) has exactly one
+YAY form and round-trips without loss. YAY's references stand where
+capabilities do, as names that Endo's CapData bridge carries in its slots;
+live capabilities, promises and errors are not data at rest and stay outside
+the notation.[^well-formed-strings] [^negative-zero-comparable]
+[^endo-negative-zero]
+
+[^well-formed-strings]: Strings are well-formed Unicode, as OCapN requires
+    and Endo enforces with `ONLY_WELL_FORMED_STRINGS_PASSABLE`.
+[^negative-zero-comparable]: Negative zero remains expressible and distinct,
+    but is outside YAY's comparable subset and is refused as a key or sorting
+    operand, including when nested in a container.
+[^endo-negative-zero]: Endo's smallcaps encoder currently writes −0 as 0.
 
 [at-a-glance.yay](test/yay/at-a-glance.yay)
 ```yay
@@ -295,12 +314,12 @@ newline.
 [string-block-root-same-line.yay](test/yay/string-block-root-same-line.yay)
 ```yay
 ` I think you ought to know I'm feeling very depressed.
-  This will all end in tears.
+  Life? Don't talk to me about life.
 ```
 
 [string-block-root-same-line.js](test/js/string-block-root-same-line.js)
 ```js
-"I think you ought to know I'm feeling very depressed.\nThis will all end in tears.\n"
+"I think you ought to know I'm feeling very depressed.\nLife? Don't talk to me about life.\n"
 ```
 
 Backtick alone on its line produces a leading newline because content starts on
@@ -472,12 +491,12 @@ A double-quoted string.
 
 [string-inline-doublequote-basic.yay](test/yay/string-inline-doublequote-basic.yay)
 ```yay
-"This will all end in tears."
+"Life? Don't talk to me about life."
 ```
 
 [string-inline-doublequote-basic.js](test/js/string-inline-doublequote-basic.js)
 ```js
-"This will all end in tears."
+"Life? Don't talk to me about life."
 ```
 
 A single-quoted string (literal, no escapes).
@@ -826,8 +845,8 @@ Hex and comments on the same lines for inline documentation of byte sequences.
 
 [bytearray-block-hex-and-comment.yay](test/yay/bytearray-block-hex-and-comment.yay)
 ```yay
-> b0b5 # first chunk
-  c0ff # second chunk
+> b0b5  # first chunk
+  c0ff  # second chunk
 ```
 
 [bytearray-block-hex-and-comment.js](test/js/bytearray-block-hex-and-comment.js)
@@ -914,6 +933,91 @@ data: <b0b5c0ffeefacade>
 })
 ```
 
+## Tagged Values
+
+A tagged value is a tag, which is any string, and one payload, which is any
+value.
+The tag is written in parentheses: after an inline value with one space, or
+before a block where the block is introduced.
+Inside the parentheses the tag reads as a double-quoted string does, with
+`\)` for a `)` in the tag.
+With several tags, the one nearest the payload is innermost.
+YAY gives no tag a meaning: what a tag means is up to the document and its
+schema.
+
+```yay
+count: 10 (s)
+color: <ff8800ff> (rgba)
+sku: 'X-1' (com.example/sku)
+odd: 3 (a\)b)
+when: '2026-11-03T05:00:00Z' (datetime) (utc)
+point: (point)
+  x: 1
+  y: 2
+- (outer) (inner)
+  name: 'x'
+```
+
+YAY writes exactly one space before each tag.
+MEH, which `yay` reads by default, accepts any number of spaces, or none,
+so `yay` normalizes `'X-1'(sku)` to `'X-1' (sku)`.
+See [GRAMMAR.md](GRAMMAR.md#tagged-values) for the details.
+
+## URI References
+
+A reference is a URI or IRI in angle brackets, with its scheme: a name for
+something elsewhere, which no YAY reader fetches or resolves.
+After `<`, a scheme and a colon make a reference; anything else is bytes.
+The text between the brackets is the URI as written: nothing is escaped, a
+`#` inside is not a comment, and `>` always closes it.
+A reference is never equal to a string with the same text, and takes tags
+as any inline value does.
+
+```yay
+icon: <https://example.com/cat.png>
+peer: <ocapn://a2ef69ddd5f8.tcp-testing-only?host=127.0.0.1&port=22046>
+spec: <urn:ietf:rfc:3986>
+seed: <ff8800>
+thumb: <https://example.com/cat.png> (image/png)
+```
+
+The scheme is lowercase; MEH lowercases it.
+See [GRAMMAR.md](GRAMMAR.md#references) for the details.
+
+## Symbols
+
+A symbol is a name distinguished from a string by type. It uses the tag-name
+syntax when there is no value for the parentheses to annotate. YAY assigns no
+special meaning to names beginning with `@@`.
+
+```yay
+(method-name)
+empty: ()
+item: (@@iterator)
+inline: [(left), (right)]
+decorated: (status) (public)
+```
+
+Symbols compare by name. They cannot be object keys. YSON and JSON write a
+symbol as a string beginning with `%`, SHON uses `-S name`, and CBOR uses tag
+280 over the symbol name. YAML and TOML refuse symbols.
+
+## Undefined
+
+The keyword `undefined` is absence distinct from `null`. An object member whose
+value is undefined remains present; before a colon, `undefined` is still the
+string key `"undefined"`.
+
+```yay
+undefined
+answer: undefined
+values: [null, undefined]
+undefined: 'a string key'
+```
+
+YSON and JSON use `"#undefined"`, SHON uses `-u`, and CBOR uses simple value
+23. YAML and TOML refuse undefined.
+
 # Encoding And Text
 
 ## UTF-8
@@ -940,21 +1044,36 @@ A document containing only comments (no value) is invalid.
 
 YSON is a strict superset of JSON that preserves all YAY value types through a
 simple prefix convention.
-YSON is itself a subset of the [Endo SmallCaps](https://endojs.org) encoding.
+YSON is [Endo's smallcaps](https://endojs.org) encoding: `@endo/marshal`
+decodes YAY's YSON and writes it back as the same text.
+Bytes are written `"*<hex>"`, the form
+[endojs/endo#2871](https://github.com/endojs/endo/pull/2871) gives
+byteArrays, which `@endo/marshal` 1.10.0 does not yet decode.
+A reference names its slot by URI, not by index, so it decodes through the
+JavaScript port's CapData bridge (`ysonToCapData`).
 Standard JSON cannot represent big integers (only IEEE 754 doubles), byte
 arrays, or the special float values `infinity`, `-infinity`, and `nan`.
 YSON fills the gap by encoding these types as prefixed strings:
 
 | YAY type   | YSON encoding             | Example              |
 |------------|---------------------------|----------------------|
-| integer    | `"#"` + digits            | `"#42"`, `"#-7"`     |
+| integer    | `"+"` or `"-"` + digits   | `"+42"`, `"-7"`      |
 | float ∞    | `"#Infinity"`             | `"#Infinity"`        |
 | float −∞   | `"#-Infinity"`            | `"#-Infinity"`       |
 | float NaN  | `"#NaN"`                  | `"#NaN"`             |
 | bytes      | `"*"` + hex               | `"*cafe"`, `"*"`     |
+| tagged     | `{"#tag": …, "payload": …}` | `{"#tag": "s", "payload": "+10"}` |
+| reference  | `"$"` + URI               | `"$https://example.com/"` |
+| symbol     | `"%"` + name              | `"%method-name"`     |
+| undefined  | `"#undefined"`            | `"#undefined"`       |
 
-Strings that naturally start with `#` or `*` are escaped with a `!` prefix:
-`"!#not an integer"`, `"!*not bytes"`.
+Strings that naturally start with a character from `!` to `/` (`#`, `*`,
+`+`, `-` and the rest) are escaped with a `!` prefix:
+`"!#not an integer"`, `"!*not bytes"`, `"!-dash"`. A tag is a string and
+takes the same escape.
+Object keys that start with `#`, `*` or `!` are escaped the same way, so the
+YAY object `{"#tag": 'x', payload: 1}` is `{"!#tag": "x", "payload": "+1"}`
+in YSON, never a tagged value.
 
 YSON is useful when you need to round-trip YAY data through JSON-only tooling
 (APIs, databases, message queues) without losing type information.
@@ -1005,10 +1124,10 @@ yay -b image.png -o image.yay
 yay -s message.txt
 ```
 
-Inside brackets, all YAY value types are available: `-n` (null), `-t` (true),
-`-f` (false), `-I` (infinity), `-i` (-infinity), `-N` (NaN), `-x` (hex
-bytes), `-b` (file→bytes), `-s` (file→string), `--` (string escape), and
-`--key` (object key).
+Inside brackets, all YAY value types are available: `-u` (undefined), `-n`
+(null), `-t` (true), `-f` (false), `-I` (infinity), `-i` (-infinity), `-N`
+(NaN), `-S name` (symbol), `-x` (hex bytes), `-b` (file→bytes), `-s`
+(file→string), `--` (string escape), and `--key` (object key).
 Bare words are strings, bare numbers are integers or floats.
 Root scalars are not expressible as SHON; use a file or stdin for those.
 

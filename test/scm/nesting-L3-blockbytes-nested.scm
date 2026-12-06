@@ -1,1 +1,1 @@
-(("outer" . (("inner" . (("data" . (bytevector 202 254)))))))
+(("outer" . (("inner" . (("data" . #vu8(202 254)))))))
