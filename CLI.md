@@ -23,6 +23,14 @@ npm install -g binyay
 cargo install binyay
 ```
 
+### Nix
+
+```bash
+nix profile install github:kriskowal/yay
+# or, without installing:
+nix run github:kriskowal/yay -- --help
+```
+
 ### From Source
 
 ```bash

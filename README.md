@@ -1138,6 +1138,8 @@ Root scalars are not expressible as SHON; use a file or stdin for those.
 - **[libyay](https://pypi.org/project/libyay/)** (PyPI) — Python package. `pip install libyay`
 - **[binyay](https://crates.io/crates/binyay)** (crates.io) — CLI tool. `cargo install binyay`
 - **[binyay](https://www.npmjs.com/package/binyay)** (npm) — CLI tool. `npm install -g binyay`
+- **flake.nix** (Nix) — CLI tool. `nix profile install github:kriskowal/yay`
+- **flake.nix** (Nix) — Python, C and JavaScript libraries as `libyay-python`, `libyay-c` and `libyay-js`, e.g. `nix build github:kriskowal/yay#libyay-c`
 
 ## Editor Support
 
